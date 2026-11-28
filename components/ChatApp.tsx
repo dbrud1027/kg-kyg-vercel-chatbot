@@ -711,13 +711,14 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
         </form>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">서비스 개선을 위해 이름, 질문, 질문한 게임과 시간이 기록돼요.</p>
       </div>
+    </main>
+      {/* 관리자 버튼도 등장 효과(transform) 바깥에 둬야 화면 오른쪽 아래에 고정돼요 */}
       <a
         href="/admin"
         className="fixed bottom-4 right-4 z-10 flex items-center gap-1.5 rounded-full border border-sky-200 bg-white/90 px-3.5 py-2 text-sm font-medium text-sky-800 shadow-md backdrop-blur transition hover:-translate-y-0.5 hover:bg-sky-50 dark:border-white/10 dark:bg-[#15223a]/90 dark:text-sky-200"
       >
         🔐 관리자
       </a>
-    </main>
     </>
   );
 }

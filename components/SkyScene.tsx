@@ -71,34 +71,51 @@ export default function SkyScene() {
         </div>
       ))}
 
-      {/* 화면 아래 뭉게구름 (뒤: 연한 하늘색, 앞: 흰색) */}
-      <svg
-        viewBox="0 0 1200 360"
-        preserveAspectRatio="xMidYMax slice"
-        className="absolute inset-x-0 bottom-0 h-[38vh] min-h-[220px] w-full"
-      >
-        <g className="fill-[var(--sky-back)]">
-          <circle cx="40" cy="200" r="120" />
-          <circle cx="230" cy="160" r="130" />
-          <circle cx="430" cy="210" r="115" />
-          <circle cx="620" cy="150" r="140" />
-          <circle cx="830" cy="200" r="120" />
-          <circle cx="1010" cy="150" r="135" />
-          <circle cx="1190" cy="200" r="120" />
-          <rect x="0" y="200" width="1200" height="160" />
-        </g>
-        <g className="fill-[var(--sky-cloud)]">
-          <circle cx="-10" cy="290" r="110" />
-          <circle cx="150" cy="260" r="100" />
-          <circle cx="330" cy="290" r="120" />
-          <circle cx="520" cy="250" r="105" />
-          <circle cx="700" cy="295" r="115" />
-          <circle cx="880" cy="255" r="110" />
-          <circle cx="1060" cy="290" r="115" />
-          <circle cx="1220" cy="260" r="100" />
-          <rect x="0" y="290" width="1200" height="70" />
-        </g>
-      </svg>
+      {/*
+        화면 아래 뭉게구름 (뒤: 연한 하늘색, 앞: 흰색)
+        높이를 고정한 구름 띠를 옆으로 이어 붙여서, 화면이 아무리 넓어도 구름 윗부분이 잘려 직선이 생기지 않아요.
+      */}
+      <div className="absolute inset-x-0 bottom-0 h-[clamp(200px,34vh,320px)] dark:hidden" style={bankStyle(BANK_LIGHT)} />
+      <div className="absolute inset-x-0 bottom-0 hidden h-[clamp(200px,34vh,320px)] dark:block" style={bankStyle(BANK_DARK)} />
     </div>
   );
 }
+
+/**
+ * 이어 붙이는 구름 띠 한 칸 (가로 600 × 세로 300)
+ * 왼쪽 끝과 오른쪽 끝의 동그라미를 똑같이 맞춰 두어서 옆으로 이어도 이음새가 보이지 않아요.
+ */
+function bankTile(back: string, front: string): string {
+  const backCircles: [number, number, number][] = [
+    [0, 150, 100],
+    [150, 130, 120],
+    [300, 150, 100],
+    [450, 130, 120],
+    [600, 150, 100],
+  ];
+  const frontCircles: [number, number, number][] = [
+    [-75, 215, 110],
+    [75, 222, 95],
+    [225, 215, 110],
+    [375, 222, 95],
+    [525, 215, 110],
+    [675, 222, 95],
+  ];
+  const c = ([x, y, r]: [number, number, number]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300">` +
+    `<g fill="${back}">${backCircles.map(c).join("")}<rect x="0" y="150" width="600" height="150"/></g>` +
+    `<g fill="${front}">${frontCircles.map(c).join("")}<rect x="0" y="222" width="600" height="78"/></g>` +
+    `</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const BANK_LIGHT = bankTile("#dcefff", "#ffffff");
+const BANK_DARK = bankTile("#22385a", "#2f4870");
+
+const bankStyle = (tile: string): React.CSSProperties => ({
+  backgroundImage: tile,
+  backgroundRepeat: "repeat-x",
+  backgroundSize: "auto 100%",
+  backgroundPosition: "center bottom",
+});
