@@ -156,6 +156,7 @@ export async function POST(req: Request) {
   }
   const plan = planResult.v;
   if (!plan.related) {
+    console.info("[chat] 관련 없는 질문으로 판단", JSON.stringify({ game: game.id, category: plan.category, keywords: plan.keywords }));
     log(rules.notFoundMessage, "unrelated", plan.category);
     return textResponse(rules.notFoundMessage);
   }
@@ -168,6 +169,19 @@ export async function POST(req: Request) {
 
   const posts = postsResult.ok ? postsResult.v : [];
   const picked = pickChunks(chunkPosts(posts, { excludeBugFixes: rules.excludeBugFixes }), plan.keywords, plan.wants_latest);
+  // 답을 못 찾는 원인을 Vercel 로그에서 확인할 수 있도록 분석 결과를 남깁니다
+  console.info(
+    "[chat] 분석",
+    JSON.stringify({
+      game: game.id,
+      related: plan.related,
+      latest: plan.wants_latest,
+      category: plan.category,
+      keywords: plan.keywords,
+      posts: posts.length,
+      picked: picked.slice(0, 8).map((c) => `${c.kind}:${c.postTitle.slice(0, 30)}`),
+    }),
+  );
   if (!picked.length && !knowledge.length) {
     log(rules.notFoundMessage, "not_found", plan.category);
     return textResponse(rules.notFoundMessage);
