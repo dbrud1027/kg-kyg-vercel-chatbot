@@ -35,6 +35,24 @@ export function isPublicWebUrl(raw: string): boolean {
   return true;
 }
 
+/**
+ * 응답을 글자로 읽습니다. 오래된 한국 사이트는 UTF-8이 아닌 EUC-KR을 쓰는 경우가 있어서,
+ * 응답 헤더나 <meta charset>을 보고 알맞게 해석합니다.
+ */
+export async function readText(res: Response): Promise<string> {
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const fromHeader = res.headers.get("content-type")?.match(/charset=([\w-]+)/i)?.[1];
+  const head = new TextDecoder("latin1").decode(buf.slice(0, 4096));
+  const fromMeta = head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1];
+  let charset = (fromHeader || fromMeta || "utf-8").toLowerCase();
+  if (["ks_c_5601-1987", "ksc5601", "cp949", "x-windows-949", "ms949"].includes(charset)) charset = "euc-kr";
+  try {
+    return new TextDecoder(charset).decode(buf);
+  } catch {
+    return new TextDecoder("utf-8").decode(buf);
+  }
+}
+
 /** 공식 홈페이지(officialHosts)가 아닌 주소는 절대 가져오지 않습니다. 리다이렉트도 한 단계씩 확인합니다. */
 export async function fetchOfficial(game: GameConfig, url: string): Promise<Response> {
   let current = url;
@@ -128,7 +146,7 @@ async function htmlPosts(game: GameConfig, src: HtmlSource, key: string): Promis
     const out: string[] = [];
     for (let page = 1; out.length < max && page <= 10; page++) {
       const pageUrl = src.listUrl.replace("{page}", String(page));
-      const $ = cheerio.load(await (await fetchOfficial(game, pageUrl)).text());
+      const $ = cheerio.load(await readText(await fetchOfficial(game, pageUrl)));
       const before = out.length;
       $("a[href]").each((_, a) => {
         const raw = $(a).attr("href") ?? "";
@@ -156,7 +174,7 @@ async function htmlPosts(game: GameConfig, src: HtmlSource, key: string): Promis
 
   const posts = await mapLimit(urls, CONCURRENCY, (url) =>
     cached(`${key}:post:${url}`, POST_TTL, async () => {
-      const $ = cheerio.load(await (await fetchOfficial(game, url)).text());
+      const $ = cheerio.load(await readText(await fetchOfficial(game, url)));
       const title = cleanText($(src.titleSelector).first().text()).replace(/^수정\d*\s*/, "");
       const date = toIsoDate(src.dateSelector ? $(src.dateSelector).first().text() : "");
       // 이벤트 기간처럼 본문 밖에 있는 정보는 본문 맨 앞에 붙여 둡니다
@@ -229,7 +247,7 @@ export const sourceKind = (src: Source): BoardKind => src.kind ?? (src.label?.in
 
 /** 목록 페이지에서 같은 사이트 링크와 글자를 모읍니다. */
 export async function collectLinks(game: GameConfig, listUrl: string) {
-  const html = await (await fetchOfficial(game, listUrl)).text();
+  const html = await readText(await fetchOfficial(game, listUrl));
   const $ = cheerio.load(html);
   const seen = new Set<string>();
   const links: { url: string; text: string }[] = [];
@@ -264,7 +282,7 @@ async function autoPosts(game: GameConfig, src: AutoSource, key: string): Promis
     }));
   const posts = await mapLimit(urls.slice(0, max), CONCURRENCY, (url) =>
     cached(`${key}:post:${url}`, POST_TTL, async () => {
-      const page = extractMain(await (await fetchOfficial(game, url)).text(), url);
+      const page = extractMain(await readText(await fetchOfficial(game, url)), url);
       return { id: url, title: page.title, date: page.date, text: page.text } satisfies Post;
     }).catch((err) => {
       console.warn(`[sources] ${game.id} ${url} 실패:`, err);

@@ -49,21 +49,28 @@ function bestContentNode($: cheerio.CheerioAPI): cheerio.Cheerio<AnyNode> {
 
 export function extractMain(html: string, url: string): { title: string; date: string; text: string } {
   const $ = cheerio.load(html);
-  const title = (
-    $('meta[property="og:title"]').attr("content") ||
-    $("h1").first().text() ||
-    $("title").text() ||
-    ""
-  )
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 120);
+  const clean = (s?: string) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const siteTitle = clean($('meta[property="og:title"]').attr("content")) || clean($("title").text());
   const metaDate =
     $('meta[property="article:published_time"]').attr("content") ||
     $("time[datetime]").first().attr("datetime") ||
     "";
   $(NOISE).remove();
   const main = bestContentNode($);
+  // 사이트 이름만 들어 있는 og:title 보다, 페이지 안의 글 제목을 먼저 씁니다
+  const GENERIC = /^(공지사항|공지|이벤트|업데이트|뉴스|새소식|소식|news|notice|event|update)$/i;
+  const candidates = [
+    ...main.find("h1, h2, h3").toArray(),
+    ...$("h1, h2, h3, [class*=subject], [class*=title], [class*=tit]").toArray(),
+  ]
+    .map((el) =>
+      clean($(el).text())
+        // "제목 작성자 2026.11.27 21:14" 처럼 뒤에 붙은 작성자·날짜는 떼어 냄
+        .replace(/\s+\S*\s*\d{4}[.\-/]\s?\d{1,2}[.\-/]\s?\d{1,2}.*$/, "")
+        .trim(),
+    )
+    .filter((s) => s.length >= 4 && s.length <= 120 && s !== siteTitle && !GENERIC.test(s));
+  const title = candidates[0] || siteTitle;
   const text = htmlToText($.html(main), url);
   const date = toIsoDate(metaDate) || toIsoDate(cleanText($("body").text()).slice(0, 3000)) || toIsoDate(text);
   return { title, date, text };
