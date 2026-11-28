@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { matchGame } from "@/lib/match";
 import { sfx } from "@/lib/sfx";
 import { themeFor } from "@/lib/themes";
+import { detectTravel } from "@/lib/travel";
 import type { GameSummary, SignedGame } from "@/lib/types";
 
 type Message = {
@@ -26,7 +27,7 @@ type DiscoverResponse =
 type Phase = "splash" | "name" | "chat";
 
 const SPLASH_MS = 2000;
-const SWITCH_WORDS = /(바꿔|바꿀|바꾸|변경|전환|넘어가|switch)/i;
+
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
 // 여행 가이드 '개미' 컨셉 문구
 const DEFAULT_GREETING =
@@ -222,10 +223,10 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     focusInput();
   }
 
-  /** 채팅으로 받은 게임 이름 처리 */
-  function chooseGameByName(raw: string) {
+  /** 채팅으로 받은 게임 이름 처리 (said: 말풍선에 보일 원래 문장) */
+  function chooseGameByName(raw: string, said = raw) {
     const name = raw.trim();
-    setMessages((prev) => [...prev, { role: "user", content: name, local: true }]);
+    setMessages((prev) => [...prev, { role: "user", content: said.trim(), local: true }]);
     setInput("");
     const found = matchGame(name, games);
     if (found) return selectGame(found);
@@ -244,6 +245,23 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     // 아직 게임을 안 골랐으면 → 입력한 말을 게임 이름으로
     if (!game) return chooseGameByName(text);
 
+    // 다른 세계로 이동: "테일즈런너", "로아로 가자", "마비노기 세계로 갈래" 등
+    const travel = detectTravel(text, games, game);
+    if (travel) {
+      if (travel.here) {
+        setMessages((prev) => [...prev, { role: "user", content: text, local: true }]);
+        setInput("");
+        say(`지금 바로 여기, **${game.name}** 세계에 와 있어요! 📍\n\n궁금한 업데이트나 이벤트를 물어봐 주세요.`);
+      } else if (travel.game) {
+        setMessages((prev) => [...prev, { role: "user", content: text, local: true }]);
+        setInput("");
+        selectGame(travel.game);
+      } else {
+        chooseGameByName(travel.name, text);
+      }
+      return;
+    }
+
     // 자동 분석 실패 후: 사용자가 준 링크로 다시 분석
     if (needLink || (!signed && game.auto)) {
       setMessages((prev) => [...prev, { role: "user", content: text, local: true }]);
@@ -251,15 +269,6 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
       const url = text.match(URL_RE)?.[0];
       if (url) void discover(game.name, url);
       else say("공식 홈페이지의 업데이트 공지 링크(https://로 시작하는 주소)를 붙여 주세요! 🔗", { alert: true });
-      return;
-    }
-
-    // "메이플로 바꿔줘" 처럼 대화 중 게임 변경
-    const other = matchGame(text, games);
-    if (other && other.id !== game.id && SWITCH_WORDS.test(text)) {
-      setMessages((prev) => [...prev, { role: "user", content: text, local: true }]);
-      setInput("");
-      selectGame(other);
       return;
     }
 
@@ -571,8 +580,10 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
     if (!name) setName(initial);
   }
   return (
-    <main className="fade-in mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
+    <>
+      {/* 배경은 화면 밖에 둬야 등장 효과(transform) 때문에 가운데만 덮이는 일이 없어요 */}
       <Backdrop />
+    <main className="fade-in mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
       <div className="w-full rounded-[2rem] border border-white/80 bg-white/80 px-6 py-8 shadow-xl shadow-sky-200/60 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-none">
         <div className="mascot-float flex justify-center">
           <Mascot size={150} />
@@ -606,6 +617,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
         🔐 관리자
       </a>
     </main>
+    </>
   );
 }
 
