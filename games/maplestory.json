@@ -1,0 +1,17 @@
+{
+  "id": "maplestory",
+  "name": "메이플스토리",
+  "aliases": ["메이플", "maplestory", "maple", "메플"],
+  "emoji": "🍁",
+  "officialHosts": ["maplestory.nexon.com"],
+  "examples": ["최근 업데이트 요약해 주세요", "최근 클라이언트 업데이트 내용이 뭐예요?"],
+  "source": {
+    "type": "html",
+    "listUrl": "https://maplestory.nexon.com/News/Update?page={page}",
+    "linkPattern": "^/news/update/\\d+$",
+    "titleSelector": "p.qs_title",
+    "dateSelector": ".qs_info p.last",
+    "contentSelector": "div.new_board_con",
+    "maxPosts": 20
+  }
+}
