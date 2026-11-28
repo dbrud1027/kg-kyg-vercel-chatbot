@@ -25,28 +25,32 @@ const HEART =
   "M12 21 C6 16.5 2 13 2 8.5 C2 5.4 4.4 3 7.3 3 C9.2 3 10.9 4 12 5.6 C13.1 4 14.8 3 16.7 3 C19.6 3 22 5.4 22 8.5 C22 13 18 16.5 12 21 z";
 
 const sparkles: { d?: string; top: string; left: string; size: number }[] = [
-  { d: STAR, top: "9%", left: "62%", size: 18 },
-  { d: HEART, top: "16%", left: "30%", size: 16 },
-  { d: STAR, top: "41%", left: "70%", size: 14 },
-  { d: HEART, top: "37%", left: "84%", size: 16 },
-  { d: STAR, top: "52%", left: "12%", size: 16 },
-  { d: HEART, top: "57%", left: "33%", size: 14 },
-  { top: "11%", left: "31%", size: 5 },
-  { top: "12%", left: "76%", size: 5 },
-  { top: "34%", left: "6%", size: 5 },
-  { top: "35%", left: "57%", size: 5 },
-  { top: "48%", left: "92%", size: 5 },
-  { top: "62%", left: "60%", size: 5 },
+  // 가운데 글자 영역을 피해 위쪽·좌우 가장자리에만
+  { d: STAR, top: "8%", left: "62%", size: 18 },
+  { d: HEART, top: "17%", left: "13%", size: 16 },
+  { d: STAR, top: "45%", left: "80%", size: 14 },
+  { d: HEART, top: "37%", left: "90%", size: 16 },
+  { d: STAR, top: "53%", left: "10%", size: 16 },
+  { d: HEART, top: "63%", left: "16%", size: 14 },
+  { top: "9%", left: "36%", size: 5 },
+  { top: "14%", left: "72%", size: 5 },
+  { top: "32%", left: "5%", size: 5 },
+  { top: "21%", left: "93%", size: 5 },
+  { top: "50%", left: "94%", size: 5 },
+  { top: "66%", left: "88%", size: 5 },
 ];
 
-/** 떠다니는 구름: 위치(%)·너비·흔들림 속도 */
+/**
+ * 떠다니는 구름: 위치(%)·너비·흔들림 속도
+ * 가운데(캐릭터·글자가 놓이는 곳)는 비워 두고, 화면 위쪽과 좌우 가장자리에만 띄워요.
+ * 좁은 화면(휴대폰)에서는 글자가 화면 폭을 거의 다 쓰니까 옆 구름은 숨기고 위쪽 구름만 남겨요.
+ */
 const floating = [
-  { top: "4%", left: "-6%", width: "clamp(140px, 26vw, 360px)", drift: "sky-drift-a" },
-  { top: "3%", left: "72%", width: "clamp(110px, 18vw, 260px)", drift: "sky-drift-b" },
-  { top: "19%", left: "54%", width: "clamp(120px, 20vw, 280px)", drift: "sky-drift-c" },
-  { top: "30%", left: "6%", width: "clamp(120px, 21vw, 300px)", drift: "sky-drift-b" },
-  { top: "46%", left: "48%", width: "clamp(130px, 23vw, 320px)", drift: "sky-drift-a" },
-  { top: "42%", left: "82%", width: "clamp(110px, 17vw, 240px)", drift: "sky-drift-c" },
+  { top: "3%", left: "-7%", width: "clamp(140px, 24vw, 340px)", drift: "sky-drift-a", only: "" },
+  { top: "2%", left: "76%", width: "clamp(110px, 17vw, 250px)", drift: "sky-drift-b", only: "" },
+  { top: "26%", left: "85%", width: "clamp(110px, 16vw, 240px)", drift: "sky-drift-c", only: "hidden sm:block" },
+  { top: "38%", left: "-9%", width: "clamp(120px, 19vw, 280px)", drift: "sky-drift-b", only: "hidden sm:block" },
+  { top: "54%", left: "88%", width: "clamp(100px, 14vw, 220px)", drift: "sky-drift-a", only: "hidden sm:block" },
 ];
 
 export default function SkyScene() {
@@ -66,7 +70,7 @@ export default function SkyScene() {
 
       {/* 떠다니는 구름 */}
       {floating.map((c, i) => (
-        <div key={i} className={`absolute ${c.drift}`} style={{ top: c.top, left: c.left, width: c.width }}>
+        <div key={i} className={`absolute ${c.drift} ${c.only}`} style={{ top: c.top, left: c.left, width: c.width }}>
           <Cloud />
         </div>
       ))}

@@ -659,9 +659,13 @@ function Splash() {
         </div>
       </div>
       <h1 className="splash-text mt-4 text-5xl font-black tracking-tight text-[#2b3990] dark:text-sky-100">
-        개미 <span className="align-middle text-2xl font-bold text-sky-500">gamei</span>
+        개미 <span className="align-middle text-2xl font-bold text-[#1f5fbf] dark:text-sky-300">gamei</span>
       </h1>
-      <p className="splash-text mt-3 text-lg font-medium text-slate-600 dark:text-slate-300">게임 세계의 업데이트 소식을 안내하는 여행 가이드</p>
+      {/* 하늘 배경에 묻히지 않게: 진한 남색 글자 + 흰 둥근 바탕 */}
+      <p className="splash-text mt-3 rounded-3xl bg-white/85 px-5 py-1.5 text-lg leading-snug font-medium text-[#1f2d6b] sm:rounded-full dark:bg-white/10 dark:text-slate-100">
+        게임 세계의 업데이트 소식을
+        <br className="sm:hidden" /> 안내하는 여행 가이드
+      </p>
       <div className="splash-text mt-8 h-1.5 w-40 overflow-hidden rounded-full bg-white/70 dark:bg-white/10">
         <div className="splash-bar h-full rounded-full bg-sky-400" />
       </div>
