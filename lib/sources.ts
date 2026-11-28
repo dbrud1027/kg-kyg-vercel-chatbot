@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as cheerio from "cheerio";
-import type { FilesSource, GameConfig, HtmlSource, JsonApiSource, Post } from "./types";
+import type { FilesSource, GameConfig, HtmlSource, JsonApiSource, Post, Source } from "./types";
 import { cleanText, htmlToText, imageMarker, toIsoDate } from "./text";
 
 const LIST_TTL = 10 * 60 * 1000; // 목록은 10분마다 새로 확인
@@ -59,9 +59,9 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 
 type ListItem = { id: string; title: string; date: string; url: string };
 
-async function jsonApiPosts(game: GameConfig, src: JsonApiSource): Promise<Post[]> {
+async function jsonApiPosts(game: GameConfig, src: JsonApiSource, key: string): Promise<Post[]> {
   const max = src.maxPosts ?? 40;
-  const items = await cached(`${game.id}:list`, LIST_TTL, async () => {
+  const items = await cached(`${key}:list`, LIST_TTL, async () => {
     const out: ListItem[] = [];
     for (let page = 1; out.length < max && page <= 20; page++) {
       const res = await fetchOfficial(game, src.listUrl.replace("{page}", String(page)));
@@ -81,7 +81,7 @@ async function jsonApiPosts(game: GameConfig, src: JsonApiSource): Promise<Post[
   });
 
   const posts = await mapLimit(items, CONCURRENCY, (item) =>
-    cached(`${game.id}:post:${item.id}`, POST_TTL, async () => {
+    cached(`${key}:post:${item.id}`, POST_TTL, async () => {
       const res = await fetchOfficial(game, item.url);
       const html = String(getPath(await res.json(), src.detailContentPath) ?? "");
       return { id: item.id, title: item.title, date: item.date, text: htmlToText(html, item.url) } satisfies Post;
@@ -95,10 +95,10 @@ async function jsonApiPosts(game: GameConfig, src: JsonApiSource): Promise<Post[
 
 // ---------- html ----------
 
-async function htmlPosts(game: GameConfig, src: HtmlSource): Promise<Post[]> {
+async function htmlPosts(game: GameConfig, src: HtmlSource, key: string): Promise<Post[]> {
   const max = src.maxPosts ?? 20;
   const pattern = new RegExp(src.linkPattern, "i");
-  const urls = await cached(`${game.id}:list`, LIST_TTL, async () => {
+  const urls = await cached(`${key}:list`, LIST_TTL, async () => {
     const out: string[] = [];
     for (let page = 1; out.length < max && page <= 10; page++) {
       const pageUrl = src.listUrl.replace("{page}", String(page));
@@ -116,11 +116,14 @@ async function htmlPosts(game: GameConfig, src: HtmlSource): Promise<Post[]> {
   });
 
   const posts = await mapLimit(urls, CONCURRENCY, (url) =>
-    cached(`${game.id}:post:${url}`, POST_TTL, async () => {
+    cached(`${key}:post:${url}`, POST_TTL, async () => {
       const $ = cheerio.load(await (await fetchOfficial(game, url)).text());
       const title = cleanText($(src.titleSelector).first().text()).replace(/^수정\d*\s*/, "");
       const date = toIsoDate(src.dateSelector ? $(src.dateSelector).first().text() : "");
-      const text = htmlToText($(src.contentSelector).first().html() ?? "", url);
+      // 이벤트 기간처럼 본문 밖에 있는 정보는 본문 맨 앞에 붙여 둡니다
+      const period = src.periodSelector ? cleanText($(src.periodSelector).first().text()).replace(/\n/g, " ") : "";
+      const body = htmlToText($(src.contentSelector).first().html() ?? "", url);
+      const text = period ? `기간: ${period}\n${body}` : body;
       return { id: url, title, date, text } satisfies Post;
     }).catch((err) => {
       console.warn(`[sources] ${game.id} ${url} 실패:`, err);
@@ -158,15 +161,37 @@ function filePosts(src: FilesSource): Post[] {
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** 게임 설정에 맞는 방식으로 업데이트 게시글을 최신순으로 가져옵니다. */
-export async function getPosts(game: GameConfig): Promise<Post[]> {
-  const src = game.source;
+/** 게임에 연결된 게시판 목록 (예전 형식인 단일 "source"도 지원) */
+export function gameSources(game: GameConfig): Source[] {
+  return game.sources ?? (game.source ? [game.source] : []);
+}
+
+async function postsFrom(game: GameConfig, src: Source, key: string): Promise<Post[]> {
   switch (src.type) {
     case "json-api":
-      return jsonApiPosts(game, src);
+      return jsonApiPosts(game, src, key);
     case "html":
-      return htmlPosts(game, src);
+      return htmlPosts(game, src, key);
     case "files":
       return filePosts(src);
   }
+}
+
+/**
+ * 게임에 연결된 모든 게시판(업데이트, 이벤트 등)의 글을 모아 최신순으로 돌려줍니다.
+ * 게시판 하나가 실패해도 나머지 게시판 글로 답할 수 있게 합니다.
+ */
+export async function getPosts(game: GameConfig): Promise<Post[]> {
+  const results = await Promise.allSettled(
+    gameSources(game).map(async (src, i) => {
+      const posts = await postsFrom(game, src, `${game.id}:${i}`);
+      return src.label ? posts.map((p) => ({ ...p, title: `[${src.label}] ${p.title}` })) : posts;
+    }),
+  );
+  const ok = results.filter((r) => r.status === "fulfilled");
+  if (!ok.length) {
+    throw (results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined)?.reason ?? new Error("연결된 게시판이 없어요");
+  }
+  for (const r of results) if (r.status === "rejected") console.warn(`[sources] ${game.id} 게시판 하나 실패:`, r.reason);
+  return ok.flatMap((r) => r.value).sort((a, b) => b.date.localeCompare(a.date));
 }

@@ -4,14 +4,39 @@
   "aliases": ["메이플", "maplestory", "maple", "메플"],
   "emoji": "🍁",
   "officialHosts": ["maplestory.nexon.com"],
-  "examples": ["최근 업데이트 요약해 주세요", "최근 클라이언트 업데이트 내용이 뭐예요?"],
-  "source": {
-    "type": "html",
-    "listUrl": "https://maplestory.nexon.com/News/Update?page={page}",
-    "linkPattern": "^/news/update/\\d+$",
-    "titleSelector": "p.qs_title",
-    "dateSelector": ".qs_info p.last",
-    "contentSelector": "div.new_board_con",
-    "maxPosts": 20
-  }
+  "examples": ["지금 진행 중인 이벤트 알려주세요", "블루 아카이브 컬래버 보상 보여 주세요", "최근 업데이트 요약해 주세요"],
+  "sources": [
+    {
+      "label": "업데이트",
+      "type": "html",
+      "listUrl": "https://maplestory.nexon.com/News/Update?page={page}",
+      "linkPattern": "^/news/update/\\d+$",
+      "titleSelector": "p.qs_title",
+      "dateSelector": ".qs_info p.last",
+      "contentSelector": "div.new_board_con",
+      "maxPosts": 20
+    },
+    {
+      "label": "진행 중 이벤트",
+      "type": "html",
+      "listUrl": "https://maplestory.nexon.com/News/Event/Ongoing?page={page}",
+      "linkPattern": "^/News/Event/Ongoing/\\d+$",
+      "titleSelector": "p.qs_title",
+      "dateSelector": ".qs_info_wrap .event_date",
+      "periodSelector": ".qs_info_wrap .event_date",
+      "contentSelector": "div.new_board_con",
+      "maxPosts": 30
+    },
+    {
+      "label": "종료된 이벤트",
+      "type": "html",
+      "listUrl": "https://maplestory.nexon.com/News/Event/Closed?page={page}",
+      "linkPattern": "^/News/Event/Closed/\\d+$",
+      "titleSelector": "p.qs_title",
+      "dateSelector": ".qs_info_wrap .event_date",
+      "periodSelector": ".qs_info_wrap .event_date",
+      "contentSelector": "div.new_board_con",
+      "maxPosts": 24
+    }
+  ]
 }

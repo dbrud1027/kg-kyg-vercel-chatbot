@@ -8,7 +8,15 @@ export type GameConfig = {
   officialHosts: string[];
   /** 게임 선택 후 보여 줄 예시 질문 */
   examples?: string[];
-  source: JsonApiSource | HtmlSource | FilesSource;
+  /** 읽어 올 게시판 목록 (업데이트, 이벤트 등 여러 개 가능) */
+  sources?: Source[];
+  /** 게시판이 하나뿐일 때 쓰던 예전 형식 (sources 와 같은 역할) */
+  source?: Source;
+};
+
+export type Source = (JsonApiSource | HtmlSource | FilesSource) & {
+  /** 게시판 이름. 글 제목 앞에 [이벤트] 처럼 붙어 GPT가 어느 게시판 글인지 알 수 있어요. */
+  label?: string;
 };
 
 /** 공식 홈페이지가 내부적으로 쓰는 JSON API에서 목록/본문을 가져오는 방식 */
@@ -34,6 +42,8 @@ export type HtmlSource = {
   linkPattern: string;
   titleSelector: string;
   dateSelector?: string;
+  /** 이벤트 기간처럼 본문 밖에 있는 정보 (본문 앞에 '기간: …'으로 붙음) */
+  periodSelector?: string;
   contentSelector: string;
   maxPosts?: number;
 };

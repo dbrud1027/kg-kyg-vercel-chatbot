@@ -11,7 +11,7 @@ export function loadGames(): GameConfig[] {
   for (const file of files) {
     try {
       const game = JSON.parse(fs.readFileSync(path.join(GAMES_DIR, file), "utf8")) as GameConfig;
-      if (game.id && game.name && game.source) games.push(game);
+      if (game.id && game.name && (game.sources?.length || game.source)) games.push(game);
     } catch (err) {
       console.error(`[games] ${file} 을(를) 읽지 못했어요:`, err);
     }

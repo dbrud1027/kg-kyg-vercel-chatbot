@@ -7,7 +7,7 @@ import type { ChatMessage, Chunk } from "@/lib/types";
 export const maxDuration = 60;
 
 /** '최신/최근' 질문일 때 우선해서 볼 최근 공지 개수 */
-const RECENT_POSTS = 6;
+const RECENT_POSTS = 10;
 
 const textResponse = (text: string, status = 200) =>
   new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
