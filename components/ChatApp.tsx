@@ -5,6 +5,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { matchGame } from "@/lib/match";
 import { isMuted, setMuted, sfx } from "@/lib/sfx";
+import { themeFor } from "@/lib/themes";
 import type { GameSummary, SignedGame } from "@/lib/types";
 
 type Message = {
@@ -27,9 +28,10 @@ type Phase = "splash" | "name" | "chat";
 const SPLASH_MS = 2000;
 const SWITCH_WORDS = /(바꿔|바꿀|바꾸|변경|전환|넘어가|switch)/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
+// 여행 가이드 '개미' 컨셉 문구
 const DEFAULT_GREETING =
-  "{game} 업데이트 소식을 전해 드릴게요! 📣\n\n궁금한 업데이트나 이벤트를 물어봐 주세요. 공식 홈페이지 공지를 찾아서 정리해 드릴게요.";
-const ASK_GAME = "어떤 게임의 업데이트 소식이 궁금하세요?\n\n**게임 이름**을 입력해 주세요. 아래에서 골라도 돼요! 🎮";
+  "{game} 세계에 도착했어요! ✈️\n\n이곳의 최신 업데이트와 이벤트 소식을 안내해 드릴게요. 궁금한 걸 물어봐 주세요!";
+const ASK_GAME = "다음 여행지는 어디로 할까요? 🧳\n\n떠나고 싶은 **게임 이름**을 알려 주세요. 아래에서 골라도 돼요!";
 
 // 색: 캐릭터 모자의 남색 + 하늘색
 const NAVY = "bg-[#2b3990] hover:bg-[#222e78]";
@@ -126,7 +128,13 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     setUserName(name);
     storage.set("gamei:name", name);
     setPhase("chat");
-    setMessages([{ role: "assistant", local: true, content: `**${name}**님, 반가워요! 👋\n\n${ASK_GAME}` }]);
+    setMessages([
+      {
+        role: "assistant",
+        local: true,
+        content: `**${name}** 여행자님, 반가워요! 👋\n\n저는 게임 세계 곳곳의 소식을 안내하는 여행 가이드 **개미**예요. 🧭\n\n오늘은 어느 게임 세계로 떠나 볼까요? **게임 이름**을 알려 주세요. 아래에서 골라도 돼요!`,
+      },
+    ]);
     focusInput();
   }
 
@@ -172,7 +180,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     setLoading(true);
     setMessages((prev) => [
       ...prev,
-      { role: "assistant", content: "", local: true, pending: url ? "링크 속 공지를 읽는 중" : "공식 홈페이지를 찾는 중" },
+      { role: "assistant", content: "", local: true, pending: url ? "링크 속 공지를 살펴보는 중" : "공식 홈페이지로 가는 길을 찾는 중" },
     ]);
     let data: DiscoverResponse;
     try {
@@ -199,16 +207,16 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
         .filter(Boolean)
         .join("와 ");
       replaceLast(
-        `분석 완료! 🎉 **${data.game.name}** 공식 홈페이지에서 최근 ${counts || "공지"}를 읽었어요.\n\n궁금한 업데이트나 이벤트를 물어봐 주세요!`,
+        `안내 지도 완성! 🗺️ **${data.game.name}** 세계에 도착했어요.\n\n공식 홈페이지에서 최근 ${counts || "공지"}를 읽어 왔어요. 궁금한 업데이트나 이벤트를 물어봐 주세요!`,
       );
     } else {
       setNeedLink(true);
       replaceLast(
         data.reason === "disabled"
-          ? `**${name}**은(는) 아직 등록되지 않은 게임이에요.\n\n관리자에게 알려 두었어요! 공식 홈페이지의 **업데이트 공지 게시판 링크**를 알고 계시면 붙여 주세요.`
+          ? `**${name}**은(는) 아직 안내해 드릴 수 없는 세계예요.\n\n관리자에게 알려 두었어요! 공식 홈페이지의 **업데이트 공지 게시판 링크**를 알고 계시면 붙여 주세요.`
           : url
-            ? "이 링크에서는 공지 내용을 읽을 수 없었어요.\n\n**업데이트 공지 게시판 목록**이나 **공지 글 하나**의 링크를 다시 붙여 주시겠어요?"
-            : `**${name}**의 공식 홈페이지를 찾지 못했어요.\n\n공식 홈페이지의 **업데이트 공지 게시판 링크**를 붙여 주시면, 그 링크로 바로 정리해 드릴게요!`,
+            ? "이 링크로는 길을 찾을 수 없었어요.\n\n**업데이트 공지 게시판 목록**이나 **공지 글 하나**의 링크를 다시 붙여 주시겠어요?"
+            : `**${name}** 세계로 가는 길(공식 홈페이지)을 찾지 못했어요.\n\n공식 홈페이지의 **업데이트 공지 게시판 링크**를 붙여 주시면, 그 링크로 바로 안내해 드릴게요!`,
         { alert: true },
       );
     }
@@ -226,7 +234,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     setGame({ id: "pending", name, aliases: [], emoji: "🔍", examples: [], auto: true });
     setSigned(null);
     setNeedLink(false);
-    say(`**${name}**은(는) 아직 모르는 게임이에요! 🧐\n\n지금 바로 공식 홈페이지를 분석해서 정보를 정리해 드릴게요.`);
+    say(`**${name}**은(는) 아직 가 보지 못한 세계예요! 🧐\n\n지금 바로 공식 홈페이지를 둘러보고 안내 지도를 만들어 드릴게요.`);
     void discover(name);
   }
 
@@ -303,7 +311,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
       .filter((m) => m.content.trim())
       .map((m) => (m.role === "user" ? `**🙋 ${userName}:** ${m.content}` : m.content))
       .join("\n\n---\n\n");
-    const md = `# 개미 · ${title} 업데이트 정리 (${date})\n\n${body}\n`;
+    const md = `# 🧳 개미의 ${title} 세계 여행 노트 (${date})\n\n${body}\n`;
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -320,14 +328,16 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
 
   return (
     <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col px-3 sm:px-4">
+      {/* 여행지(게임)에 맞춰 바뀌는 배경 */}
+      <Backdrop gameId={game?.id} />
       <header className="mt-2 flex items-center gap-2 rounded-3xl border border-white/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
         <Mascot size={44} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-sky-600 dark:text-sky-300">
-            개미 <span className="font-normal text-sky-500/80">· {userName}님과 대화 중</span>
+            여행 가이드 개미 <span className="font-normal text-sky-500/80">· {userName} 여행자님 안내 중</span>
           </p>
           <h1 className="truncate text-lg font-bold text-slate-800 dark:text-slate-100">
-            {game ? `${game.emoji} ${game.name}` : "게임을 알려 주세요"}
+            {game ? `📍 ${game.name} 세계` : "어디로 떠나 볼까요?"}
           </h1>
         </div>
         <button
@@ -340,7 +350,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
         </button>
         {game && (
           <button onClick={resetGame} className={`rounded-full px-3 py-1.5 text-sm font-medium text-white transition ${NAVY}`}>
-            🔄 <span className="hidden sm:inline">게임 바꾸기</span>
+            🧳 <span className="hidden sm:inline">다른 세계로</span>
           </button>
         )}
         <button
@@ -441,6 +451,27 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
   );
 }
 
+/** 게임 세계별 배경: 게임을 바꾸면 새 패턴이 부드럽게 겹쳐 나타납니다 */
+function Backdrop({ gameId }: { gameId?: string }) {
+  const theme = themeFor(gameId);
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 bg-[var(--theme-base)] transition-colors duration-700 dark:bg-[#0e1726]"
+      style={{ "--theme-base": theme.base } as React.CSSProperties}
+    >
+      <div
+        key={theme.id}
+        className="theme-fade absolute inset-0 dark:opacity-20"
+        style={{
+          backgroundImage: `radial-gradient(circle at 12% 0%, ${theme.glow[0]}, transparent 42%), radial-gradient(circle at 92% 8%, ${theme.glow[1]}, transparent 38%), ${theme.pattern}`,
+          backgroundSize: "auto, auto, 240px 240px",
+        }}
+      />
+    </div>
+  );
+}
+
 function Chip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
     <button
@@ -500,7 +531,7 @@ const markdownComponents: Components = {
   p: ({ children }) => <div className="md-p">{children}</div>,
 };
 
-function Thinking({ label = "공식 홈페이지 공지를 읽는 중" }: { label?: string }) {
+function Thinking({ label = "현지 공지를 살펴보는 중" }: { label?: string }) {
   return (
     <div className="flex items-center gap-2 text-sm text-sky-600 dark:text-sky-300">
       {label}
@@ -524,7 +555,7 @@ function Splash() {
       <h1 className="mt-4 text-5xl font-black tracking-tight text-[#2b3990] dark:text-sky-100">
         개미 <span className="align-middle text-2xl font-bold text-sky-500">gamei</span>
       </h1>
-      <p className="mt-3 text-lg font-medium text-slate-600 dark:text-slate-300">게임의 업데이트 소식을 전하는 챗봇 서비스</p>
+      <p className="mt-3 text-lg font-medium text-slate-600 dark:text-slate-300">게임 세계의 업데이트 소식을 안내하는 여행 가이드</p>
       <div className="mt-8 h-1.5 w-40 overflow-hidden rounded-full bg-sky-100 dark:bg-white/10">
         <div className="splash-bar h-full rounded-full bg-sky-400" />
       </div>
@@ -549,7 +580,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
         <div className="mascot-float flex justify-center">
           <Mascot size={150} />
         </div>
-        <h1 className="mt-3 text-2xl font-bold text-[#2b3990] dark:text-sky-100">당신의 이름을 알려 주세요</h1>
+        <h1 className="mt-3 text-2xl font-bold text-[#2b3990] dark:text-sky-100">여행자님의 이름을 알려주세요!</h1>
         <form
           className="mt-6 flex w-full gap-2"
           onSubmit={(e) => {
@@ -563,11 +594,11 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
             value={name}
             maxLength={20}
             onChange={(e) => setName(e.target.value)}
-            placeholder="이름(닉네임)"
+            placeholder="여행자 이름(닉네임)"
             aria-label="이름"
             className={inputClass}
           />
-          <button className={`rounded-2xl px-5 font-semibold text-white shadow-sm transition ${NAVY}`}>시작</button>
+          <button className={`rounded-2xl px-5 font-semibold text-white shadow-sm transition ${NAVY}`}>출발! ✈️</button>
         </form>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">서비스 개선을 위해 이름, 질문, 질문한 게임과 시간이 기록돼요.</p>
       </div>

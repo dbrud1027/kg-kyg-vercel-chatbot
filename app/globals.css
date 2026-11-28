@@ -108,7 +108,27 @@ body {
   animation: fade-in 0.5s ease-out both;
 }
 
+/* 게임 세계 배경이 바뀔 때 새 패턴이 서서히 나타나기 */
+@keyframes theme-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.theme-fade {
+  animation: theme-fade 0.7s ease-out both;
+}
+@media (prefers-color-scheme: dark) {
+  .theme-fade {
+    animation: none;
+    opacity: 0.2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .theme-fade,
   .mascot-float,
   .mascot-shadow,
   .splash,
