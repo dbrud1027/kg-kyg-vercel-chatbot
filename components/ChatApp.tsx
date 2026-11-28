@@ -18,7 +18,14 @@ type Message = {
   pending?: string;
   /** 강조해서 보여 줄 안내 (게임 탐색 실패 등) */
   alert?: boolean;
+  /** 서버 기록 id — 있으면 이 답변에 이모티콘 반응을 남길 수 있음 */
+  logId?: string;
+  /** 사용자가 남긴 반응 */
+  reaction?: string;
 };
+
+/** 개미의 답변에 남길 수 있는 반응 (서버 lib/store.ts 의 REACTIONS 와 같아야 함) */
+const REACTIONS = ["❤️", "👍", "✨", "😂", "😮"];
 
 type DiscoverResponse =
   | { ok: true; game: GameSummary; signed: SignedGame; updateCount: number; eventCount: number }
@@ -290,6 +297,8 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
         }),
       });
       if (!res.body) throw new Error("응답이 비어 있어요");
+      // 진짜 답변일 때만 서버가 기록 id를 줌 → 반응 버튼이 생김
+      const logId = res.headers.get("X-Log-Id") ?? undefined;
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let answer = "";
@@ -298,7 +307,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
         if (done) break;
         answer += decoder.decode(value, { stream: true });
         const current = answer;
-        setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content: current, alert: !res.ok }]);
+        setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content: current, alert: !res.ok, logId }]);
       }
       if (!answer.trim()) throw new Error("빈 응답");
     } catch {
@@ -310,6 +319,20 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
       setLoading(false);
       inputRef.current?.focus();
     }
+  }
+
+  /** 답변에 이모티콘 반응 남기기 (같은 걸 다시 누르면 지우기) */
+  function react(index: number, emoji: string) {
+    const target = messages[index];
+    if (!target?.logId) return;
+    const next = target.reaction === emoji ? undefined : emoji;
+    setMessages((prev) => prev.map((m, j) => (j === index ? { ...m, reaction: next } : m)));
+    if (next) sfx.pop();
+    fetch("/api/reaction", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ logId: target.logId, emoji: next ?? null }),
+    }).catch(() => {});
   }
 
   function downloadChat() {
@@ -383,17 +406,28 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
               </div>
             </div>
           ) : (
-            <div key={i} className="flex gap-2">
-              <div className="mt-1 shrink-0">
+            <div key={i} className={`group/msg flex items-end gap-2 ${m.reaction ? "pb-3" : ""}`}>
+              <div className="mb-auto mt-1 shrink-0">
                 <Mascot size={36} round />
               </div>
               <div
                 className={
-                  m.alert
-                    ? "max-w-[85%] rounded-2xl rounded-tl-md border-2 border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-md dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-100"
-                    : "max-w-[85%] rounded-2xl rounded-tl-md border border-sky-100 bg-white/95 px-4 py-3 text-slate-800 shadow-sm dark:border-white/10 dark:bg-[#15223a]/95 dark:text-slate-100"
+                  "relative " +
+                  (m.alert
+                    ? "max-w-[80%] rounded-2xl rounded-tl-md border-2 border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-md dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-100"
+                    : "max-w-[80%] rounded-2xl rounded-tl-md border border-sky-100 bg-white/95 px-4 py-3 text-slate-800 shadow-sm dark:border-white/10 dark:bg-[#15223a]/95 dark:text-slate-100")
                 }
               >
+                {/* 남긴 반응: 말풍선 오른쪽 아래 모서리에 붙은 작은 배지 */}
+                {m.reaction && (
+                  <button
+                    onClick={() => react(i, m.reaction!)}
+                    title="반응 지우기"
+                    className="reaction-badge absolute -bottom-3 right-3 rounded-full border border-white bg-white px-1.5 py-0.5 text-sm leading-none shadow-md dark:border-white/10 dark:bg-[#15223a]"
+                  >
+                    {m.reaction}
+                  </button>
+                )}
                 {m.alert && <p className="mb-1 text-sm font-bold text-amber-700 dark:text-amber-300">⚠️ 확인이 필요해요</p>}
                 {m.content ? (
                   <div className="md">
@@ -405,6 +439,10 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
                   <Thinking label={m.pending} />
                 )}
               </div>
+              {/* 개미의 답변 오른쪽: 이모티콘 반응 남기기 */}
+              {m.logId && m.content && !(loading && i === messages.length - 1) && (
+                <ReactionPicker current={m.reaction} onPick={(emoji) => react(i, emoji)} />
+              )}
             </div>
           ),
         )}
@@ -470,6 +508,67 @@ function Backdrop({ gameId }: { gameId?: string }) {
   );
 }
 
+/**
+ * 답변 오른쪽의 반응 버튼: 누르면 이모티콘 고르기 창이 위로 열림
+ * (컴퓨터에서는 말풍선에 마우스를 올렸을 때 또렷해지고, 휴대폰에서는 항상 보임)
+ */
+function ReactionPicker({ current, onPick }: { current?: string; onPick: (emoji: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // 바깥을 누르거나 Esc를 누르면 닫기
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={boxRef} className="relative mb-1 shrink-0">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="반응 남기기"
+        aria-expanded={open}
+        title="반응 남기기"
+        className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/80 bg-white/85 text-base shadow-sm transition hover:scale-110 dark:border-white/10 dark:bg-white/10 ${
+          open ? "opacity-100" : "opacity-70 sm:opacity-0 sm:group-hover/msg:opacity-100 sm:focus-visible:opacity-100"
+        }`}
+      >
+        🙂
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="reaction-pop absolute bottom-10 right-0 z-20 flex gap-1 rounded-full border border-white/80 bg-white px-2 py-1.5 shadow-lg dark:border-white/10 dark:bg-[#15223a]"
+        >
+          {REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              role="menuitemradio"
+              aria-checked={current === emoji}
+              onClick={() => {
+                onPick(emoji);
+                setOpen(false);
+              }}
+              className={`h-9 w-9 rounded-full text-xl transition hover:scale-125 ${current === emoji ? "bg-sky-100 dark:bg-white/15" : "hover:bg-sky-50 dark:hover:bg-white/10"}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Chip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
     <button
@@ -486,13 +585,14 @@ function Mascot({ size, round = false }: { size: number; round?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- 작은 정적 이미지라 그대로 사용
     <img
-      src={size <= 96 ? "/mascot-192.png" : "/mascot.png"}
+      // 채팅 프로필(동그라미)은 눈·입만 크게 보이는 얼굴 클로즈업
+      src={round ? "/mascot-face.png" : size <= 96 ? "/mascot-192.png" : "/mascot.png"}
       alt="개미"
       width={size}
       height={size}
       className={
         round
-          ? "rounded-full border border-sky-100 bg-white object-contain p-0.5 shadow-sm dark:border-white/10"
+          ? "rounded-full border-2 border-white object-cover shadow-sm dark:border-white/20"
           : "object-contain drop-shadow-sm"
       }
       style={{ width: size, height: size }}

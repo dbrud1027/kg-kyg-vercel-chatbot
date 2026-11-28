@@ -460,6 +460,13 @@ function Dashboard({ data, openFailures }: { data: Overview; openFailures: numbe
         <Section title="처리 결과">
           <BarList rows={s.byStatus.map((st) => ({ ...st, color: STATUS_STYLE[st.name]?.color ?? NEUTRAL, icon: STATUS_STYLE[st.name]?.icon }))} />
         </Section>
+        <Section title="답변에 남긴 반응" desc="여행자들이 개미의 답변에 남긴 이모티콘이에요.">
+          <BarList
+            rows={(s.byReaction ?? []).map((r, i) => ({ ...r, color: SERIES[i] ?? NEUTRAL }))}
+            unit="개"
+            empty="아직 남긴 반응이 없어요"
+          />
+        </Section>
       </div>
       <Section title="많이 질문한 사용자">
         {s.topUsers.length ? (
@@ -601,6 +608,11 @@ function LogRow({ log, open, onToggle }: { log: ChatLog; open: boolean; onToggle
         </td>
         <td className="whitespace-nowrap py-2">
           <span className={`rounded-lg px-2 py-0.5 text-xs font-medium ${st.cls}`}>{st.text}</span>
+          {log.reaction && (
+            <span className="ml-1.5 text-base" title="사용자가 남긴 반응">
+              {log.reaction}
+            </span>
+          )}
         </td>
       </tr>
       {open && (

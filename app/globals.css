@@ -96,6 +96,28 @@ body {
   animation: fade-in 0.5s ease-out both;
 }
 
+/* 반응 고르기 창이 톡 튀어나오고, 남긴 반응 배지가 뿅 붙는 효과 */
+@keyframes reaction-pop {
+  0% {
+    transform: scale(0.6) translateY(6px);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.reaction-pop {
+  transform-origin: bottom right;
+  animation: reaction-pop 0.18s ease-out both;
+}
+.reaction-badge {
+  animation: mascot-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 /* 게임 세계 배경이 바뀔 때 새 패턴이 서서히 나타나기 */
 @keyframes theme-fade {
   from {

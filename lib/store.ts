@@ -104,6 +104,8 @@ export type ChatLog = {
   category: QuestionCategory;
   status: ChatStatus;
   ms: number;
+  /** 사용자가 이 답변에 남긴 반응 (관리자 화면에서 합쳐서 보여 줌) */
+  reaction?: string;
 };
 
 export type DiscoveryFailure = {
@@ -228,6 +230,23 @@ export async function addFailure(f: DiscoveryFailure) {
 }
 export async function updateFailures(fn: (list: DiscoveryFailure[]) => DiscoveryFailure[]) {
   await db().set("gamei:failures", fn(await listFailures()));
+}
+
+// ---------- 답변 반응 (이모티콘) ----------
+
+/** 사용자가 개미의 답변에 남길 수 있는 반응 */
+export const REACTIONS = ["❤️", "👍", "✨", "😂", "😮"] as const;
+const MAX_REACTIONS = 5000;
+
+/** 채팅 기록 id → 반응 이모티콘 */
+export const listReactions = async () => (await db().get<Record<string, string>>("gamei:reactions")) ?? {};
+
+export async function setReaction(logId: string, emoji: string | null) {
+  const map = await listReactions();
+  delete map[logId];
+  if (emoji) map[logId] = emoji; // 맨 뒤에 다시 넣어 '최근 반응'이 남도록
+  const entries = Object.entries(map).slice(-MAX_REACTIONS);
+  await db().set("gamei:reactions", Object.fromEntries(entries));
 }
 
 // ---------- 예시 질문 캐시 ----------

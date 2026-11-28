@@ -1,4 +1,4 @@
-import { QUESTION_CATEGORIES, type ChatLog } from "./store";
+import { QUESTION_CATEGORIES, REACTIONS, type ChatLog } from "./store";
 
 export type Stats = {
   total: number;
@@ -9,6 +9,8 @@ export type Stats = {
   byStatus: { name: string; count: number }[];
   byDay: { day: string; count: number }[];
   topUsers: { name: string; count: number; lastTs: string }[];
+  /** 답변에 남긴 이모티콘 반응 수 */
+  byReaction: { name: string; count: number }[];
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -68,6 +70,7 @@ export function buildStats(logs: ChatLog[]): Stats {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count),
     byDay: days,
+    byReaction: REACTIONS.map((emoji) => ({ name: emoji, count: logs.filter((l) => l.reaction === emoji).length })),
     topUsers: [...users.entries()]
       .map(([name, v]) => ({ name, ...v }))
       .sort((a, b) => b.count - a.count)

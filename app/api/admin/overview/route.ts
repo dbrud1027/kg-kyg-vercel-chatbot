@@ -2,18 +2,21 @@ import { isAdmin, unauthorized } from "@/lib/admin";
 import { loadGames, toSummary } from "@/lib/games";
 import { gameSources } from "@/lib/sources";
 import { buildStats } from "@/lib/stats";
-import { getSettings, listAdminGames, listChatLogs, listFailures, listKnowledge, storageMode } from "@/lib/store";
+import { getSettings, listAdminGames, listChatLogs, listFailures, listKnowledge, listReactions, storageMode } from "@/lib/store";
 
 /** 관리자 페이지에 필요한 데이터를 한 번에 돌려줍니다. */
 export async function GET(req: Request) {
   if (!isAdmin(req)) return unauthorized();
-  const [settings, knowledge, adminGames, failures, logs] = await Promise.all([
+  const [settings, knowledge, adminGames, failures, rawLogs, reactions] = await Promise.all([
     getSettings(),
     listKnowledge(),
     listAdminGames(),
     listFailures(),
     listChatLogs(),
+    listReactions(),
   ]);
+  // 사용자가 답변에 남긴 이모티콘 반응을 기록에 붙여서 보여 줌
+  const logs = rawLogs.map((l) => (reactions[l.id] ? { ...l, reaction: reactions[l.id] } : l));
   const describe = (g: ReturnType<typeof loadGames>[number], origin: "file" | "admin") => ({
     ...toSummary(g),
     origin,

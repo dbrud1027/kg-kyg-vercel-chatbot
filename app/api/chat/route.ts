@@ -83,6 +83,8 @@ const textResponse = (text: string, status = 200) =>
 
 export async function POST(req: Request) {
   const started = Date.now();
+  // 이 질문·답변 기록의 id (답변에 이모티콘 반응을 남길 때 씀)
+  const logId = newId();
   let body: { gameId?: string; autoGame?: SignedGame; messages?: ChatMessage[]; userName?: string; sessionId?: string };
   try {
     body = await req.json();
@@ -107,7 +109,7 @@ export async function POST(req: Request) {
 
   // 채팅 기록 남기기
   const makeLog = (answer: string, status: ChatStatus, category: QuestionCategory): ChatLog => ({
-    id: newId(),
+    id: logId,
     ts: new Date().toISOString(),
     userName,
     sessionId,
@@ -236,7 +238,7 @@ export async function POST(req: Request) {
           }
         },
       }),
-      { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } },
+      { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Log-Id": logId } },
     );
   } catch (err) {
     console.error("[chat] 답변 생성 실패:", err);
