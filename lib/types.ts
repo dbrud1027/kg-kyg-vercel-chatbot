@@ -14,9 +14,30 @@ export type GameConfig = {
   source?: Source;
 };
 
-export type Source = (JsonApiSource | HtmlSource | FilesSource) & {
+export type Source = (JsonApiSource | HtmlSource | FilesSource | AutoSource) & {
   /** 게시판 이름. 글 제목 앞에 [이벤트] 처럼 붙어 GPT가 어느 게시판 글인지 알 수 있어요. */
   label?: string;
+  /**
+   * 게시판 종류. 설명은 업데이트 공지를 우선 쓰고,
+   * 업데이트 공지에 이미지가 없을 때 이벤트 게시판 글의 이미지로 보충합니다.
+   * 생략하면 label에 '이벤트'가 있으면 event, 아니면 update로 봅니다.
+   */
+  kind?: BoardKind;
+};
+
+export type BoardKind = "update" | "event";
+
+/**
+ * 등록되지 않은 게임용: 게시판 구조를 모를 때 GPT가 목록 페이지에서 게시글 링크를 고르고,
+ * 본문은 페이지에서 글이 가장 많은 영역을 자동으로 찾아 읽습니다.
+ */
+export type AutoSource = {
+  type: "auto";
+  /** 업데이트/이벤트 게시판 목록 페이지 주소 */
+  listUrl: string;
+  maxPosts?: number;
+  /** 분석할 때 이미 골라 둔 게시글 주소 (있으면 목록을 다시 분석하지 않음) */
+  links?: string[];
 };
 
 /** 공식 홈페이지가 내부적으로 쓰는 JSON API에서 목록/본문을 가져오는 방식 */
@@ -39,7 +60,13 @@ export type HtmlSource = {
   type: "html";
   listUrl: string;
   /** 목록 페이지의 링크(href) 중 게시글 링크를 고르는 정규식 */
-  linkPattern: string;
+  linkPattern?: string;
+  /**
+   * 링크 대신 data-no="123" 처럼 글 번호만 주는 목록용:
+   * 이 속성값을 detailUrl 의 {id} 자리에 넣어 게시글 주소를 만듭니다.
+   */
+  idAttribute?: string;
+  detailUrl?: string;
   titleSelector: string;
   dateSelector?: string;
   /** 이벤트 기간처럼 본문 밖에 있는 정보 (본문 앞에 '기간: …'으로 붙음) */
@@ -61,12 +88,14 @@ export type Post = {
   /** YYYY-MM-DD */
   date: string;
   text: string;
+  kind?: BoardKind;
 };
 
 export type Chunk = {
   postTitle: string;
   date: string;
   text: string;
+  kind: BoardKind;
   /** 최신 글일수록 작은 값 (0 = 가장 최근 글) */
   postRank: number;
 };
@@ -78,6 +107,11 @@ export type GameSummary = {
   aliases: string[];
   emoji: string;
   examples: string[];
+  /** 자동 분석으로 만든 게임이면 true */
+  auto?: boolean;
 };
+
+/** 자동 분석한 게임: 서버가 서명한 설정을 브라우저가 들고 있다가 질문할 때 함께 보냅니다. */
+export type SignedGame = { config: GameConfig; signature: string };
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };

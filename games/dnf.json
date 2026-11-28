@@ -1,0 +1,46 @@
+{
+  "id": "dnf",
+  "name": "던전앤파이터",
+  "aliases": [
+    "던파",
+    "던전 앤 파이터",
+    "던전앤 파이터",
+    "dnf",
+    "dungeon fighter",
+    "dungeon & fighter"
+  ],
+  "emoji": "🗡️",
+  "officialHosts": [
+    "df.nexon.com"
+  ],
+  "examples": [
+    "이번 주 정기점검 업데이트 내용 요약해 주세요",
+    "지금 진행 중인 출석 이벤트 보상 알려주세요",
+    "최후의 결전 이벤트 기간이 언제예요?"
+  ],
+  "sources": [
+    {
+      "label": "업데이트",
+      "kind": "update",
+      "type": "html",
+      "listUrl": "https://df.nexon.com/community/news/update/list?page={page}",
+      "titleSelector": ".board_view dl dd > p:first-child",
+      "dateSelector": ".board_view .sinfo .date",
+      "contentSelector": ".board_view .bd_viewcont",
+      "maxPosts": 20,
+      "idAttribute": "data-no",
+      "detailUrl": "https://df.nexon.com/community/news/update/{id}"
+    },
+    {
+      "label": "진행 중 이벤트",
+      "kind": "event",
+      "type": "html",
+      "listUrl": "https://df.nexon.com/?page={page}",
+      "linkPattern": "^/(?:pg|pr)/(?!aboutdnf$|characters$|dfon$|aradcompass$|pcbangbenefit$|mapofarad$|winterfestival26$)[A-Za-z0-9_]+$|^/community/news/event/\\d+$",
+      "titleSelector": ".board_view dl dd > p:first-child, #wrap > title",
+      "dateSelector": ".board_view .sinfo .date, #wrap > title ~ div[class]:not(.evt_ing_wrap)",
+      "contentSelector": ".board_view .bd_viewcont, #wrap > title ~ div[class]:not(.evt_ing_wrap)",
+      "maxPosts": 25
+    }
+  ]
+}

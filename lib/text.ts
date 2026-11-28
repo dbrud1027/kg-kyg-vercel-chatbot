@@ -37,6 +37,10 @@ export function htmlToText(html: string, baseUrl?: string): string {
     );
   });
   $("br").replaceWith("\n");
+  // 제목 태그는 "## 제목" 으로 남겨 항목 구분에 씁니다
+  $("h1, h2, h3, h4").each((_, el) => {
+    $(el).prepend("\n## ");
+  });
   $("p, div, li, tr, h1, h2, h3, h4, h5, h6, table, section, dt, dd").each((_, el) => {
     $(el).append("\n");
   });
@@ -58,6 +62,12 @@ export function cleanText(text: string): string {
 /** 2026-11-17T16:00:00, 2026.10.22, 2026/1/5 등 → 2026-11-17 */
 export function toIsoDate(raw: string | undefined | null): string {
   if (!raw) return "";
+  // 2026-11-17T19:00:00Z 처럼 시간대가 붙은 값은 한국 날짜로 바꿉니다
+  const iso = String(raw).match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})/);
+  if (iso) {
+    const d = new Date(iso[0]);
+    if (!Number.isNaN(d.getTime())) return new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
   const m = String(raw).match(/(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/);
   if (!m) return "";
   return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
@@ -68,20 +78,40 @@ const SECTION_START = /^(▶|■|◆|●|◈|□|◇|▣|【|#{1,4}\s|<[^>]{2,40
 const MIN_CHUNK = 200;
 const MAX_CHUNK = 1800;
 
-/** 게시글을 항목(섹션) 단위로 잘라 검색하기 좋게 만듭니다. */
+/**
+ * 버그·오류 수정 내용은 답변에 쓰지 않습니다.
+ * - BUG_SECTION: "버그 수정", "오류 수정", "개선 사항" 같은 제목 → 다음 제목이 나올 때까지 통째로 제외
+ * - BUG_LINE: "~ 현상 수정", "~ 오류가 수정됩니다" 같은 줄 → 그 줄(제목이면 그 아래 내용까지) 제외
+ */
+const BUG_SECTION =
+  /^(##\s*|[[(【<▶■◆●□◇▣]\s*)*(버그\s*수정|오류\s*수정|버그\s*픽스|bug\s*fix|수정\s*사항|개선\s*사항|알려진\s*(문제|이슈)|해결된\s*(문제|이슈))/i;
+const BUG_LINE =
+  /(현상|오류|버그|문제|이슈|에러|오작동|끊김|멈추는)[^\n]{0,60}?(수정|해결|조치|개선|완화)|(수정|해결|완화)(됩니다|되었습니다|했습니다|하였습니다|될 예정)|^[▶■◆●\-·※\s[\]가-힣A-Za-z0-9.,()'"]{0,80}(현상|오류)\s*$/;
+
+export const isBugFixLine = (line: string) => BUG_SECTION.test(line) || BUG_LINE.test(line);
+
+/** 게시글을 항목(섹션) 단위로 잘라 검색하기 좋게 만듭니다. 버그 수정 내용은 여기서 빠집니다. */
 export function chunkPosts(posts: Post[]): Chunk[] {
   const chunks: Chunk[] = [];
   posts.forEach((post, postRank) => {
+    const kind = post.kind ?? "update";
     let buf: string[] = [];
     let size = 0;
+    let skipping = false;
     const flush = () => {
       const text = buf.join("\n").trim();
-      if (text) chunks.push({ postTitle: post.title, date: post.date, text, postRank });
+      if (text) chunks.push({ postTitle: post.title, date: post.date, text, postRank, kind });
       buf = [];
       size = 0;
     };
     for (const line of post.text.split("\n")) {
-      const startsSection = SECTION_START.test(line);
+      const startsSection = SECTION_START.test(line) || BUG_SECTION.test(line);
+      if (startsSection) {
+        // 새 항목이 시작되면, 그 항목이 버그 수정인지 다시 판단
+        skipping = isBugFixLine(line);
+        if (skipping) continue;
+      }
+      if (skipping || BUG_LINE.test(line)) continue;
       if ((startsSection && size >= MIN_CHUNK) || size + line.length > MAX_CHUNK) flush();
       buf.push(line);
       size += line.length + 1;
@@ -149,11 +179,12 @@ export function searchChunks(chunks: Chunk[], keywords: string[], budgetChars = 
   return picked;
 }
 
-/** "최신 업데이트 알려줘" 처럼 키워드가 없는 질문용: 최신 글 앞부분 */
+/** "최신 업데이트 알려줘" 처럼 키워드가 없는 질문용: 가장 최근 글 앞부분 */
 export function latestChunks(chunks: Chunk[], budgetChars = 9000): Chunk[] {
   const picked: Chunk[] = [];
   let used = 0;
-  for (const c of chunks.filter((c) => c.postRank === 0)) {
+  const newest = Math.min(...chunks.map((c) => c.postRank));
+  for (const c of chunks.filter((c) => c.postRank === newest)) {
     if (used + c.text.length > budgetChars) break;
     picked.push(c);
     used += c.text.length;

@@ -1,0 +1,32 @@
+{
+  "id": "leagueoflegends",
+  "name": "리그 오브 레전드",
+  "aliases": ["롤", "lol", "리그오브레전드", "리그 오브 레전드", "league of legends", "league", "엘오엘"],
+  "emoji": "⚔️",
+  "officialHosts": ["www.leagueoflegends.com"],
+  "examples": ["최신 패치 노트 요약해 주세요", "이번 패치에 나온 신규 스킨 알려 주세요", "이번 달 PC방 혜택이 뭐예요?"],
+  "sources": [
+    {
+      "label": "업데이트",
+      "kind": "update",
+      "type": "html",
+      "listUrl": "https://www.leagueoflegends.com/ko-kr/news/tags/patch-notes/",
+      "linkPattern": "^/ko-kr/news/game-updates/[^/]+/?$",
+      "titleSelector": "h1[data-testid=title]",
+      "dateSelector": ".metadata time",
+      "contentSelector": "section[data-testid=RichTextPatchNotesBlade], section[data-testid=ArticleRichTextBlade]",
+      "maxPosts": 15
+    },
+    {
+      "label": "이벤트",
+      "kind": "event",
+      "type": "html",
+      "listUrl": "https://www.leagueoflegends.com/ko-kr/news/notices/",
+      "linkPattern": "^/ko-kr/news/(notices|announcements)/[^/]+/?$",
+      "titleSelector": "h1[data-testid=title]",
+      "dateSelector": ".metadata time",
+      "contentSelector": "section[data-testid=ArticleRichTextBlade], section[data-testid=RichTextPatchNotesBlade]",
+      "maxPosts": 15
+    }
+  ]
+}

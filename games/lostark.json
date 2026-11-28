@@ -1,0 +1,32 @@
+{
+  "id": "lostark",
+  "name": "로스트아크",
+  "aliases": ["로아", "로스트 아크", "lostark", "lost ark", "loa"],
+  "emoji": "⚔️",
+  "officialHosts": ["lostark.game.onstove.com"],
+  "examples": ["최근 업데이트 내역 요약해 주세요", "으스스한 아크랜드 이벤트 기간과 보상 알려주세요", "8주년 PC방 파티 타임 이벤트 보상 알려주세요"],
+  "sources": [
+    {
+      "label": "업데이트",
+      "kind": "update",
+      "type": "html",
+      "listUrl": "https://lostark.game.onstove.com/News/Notice/List?page={page}&searchtype=2&searchtext=%EC%97%85%EB%8D%B0%EC%9D%B4%ED%8A%B8&noticetype=all",
+      "linkPattern": "^/News/Notice/Views/\\d{5,}$",
+      "titleSelector": ".article__title",
+      "dateSelector": ".article__date",
+      "contentSelector": ".article__data .fr-view",
+      "maxPosts": 20
+    },
+    {
+      "label": "이벤트 공지",
+      "kind": "event",
+      "type": "html",
+      "listUrl": "https://lostark.game.onstove.com/News/Notice/List?page={page}&searchtype=0&searchtext=&noticetype=event",
+      "linkPattern": "^/News/Notice/Views/\\d{5,}$",
+      "titleSelector": ".article__title",
+      "dateSelector": ".article__date",
+      "contentSelector": ".article__data .fr-view",
+      "maxPosts": 15
+    }
+  ]
+}

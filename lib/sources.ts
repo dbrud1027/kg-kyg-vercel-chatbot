@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as cheerio from "cheerio";
-import type { FilesSource, GameConfig, HtmlSource, JsonApiSource, Post, Source } from "./types";
+import { extractMain, mainTextPreview, pickPostLinks } from "./auto";
+import type { AutoSource, BoardKind, FilesSource, GameConfig, HtmlSource, JsonApiSource, Post, Source } from "./types";
 import { cleanText, htmlToText, imageMarker, toIsoDate } from "./text";
 
 const LIST_TTL = 10 * 60 * 1000; // 목록은 10분마다 새로 확인
@@ -19,23 +20,48 @@ async function cached<T>(key: string, ttl: number, load: () => Promise<T>): Prom
   return value;
 }
 
-/** 공식 홈페이지(officialHosts)가 아닌 주소는 절대 가져오지 않습니다. */
-async function fetchOfficial(game: GameConfig, url: string): Promise<Response> {
-  const host = new URL(url).hostname;
-  if (!game.officialHosts.includes(host)) {
-    throw new Error(`공식 홈페이지가 아닌 주소라서 가져오지 않았어요: ${host}`);
+/** 사내망·내 컴퓨터 주소 같은 곳은 막습니다 (사용자가 링크를 직접 줄 수 있으므로). */
+export function isPublicWebUrl(raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
   }
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
-      "Accept-Language": "ko-KR,ko;q=0.9",
-    },
-    signal: AbortSignal.timeout(15000),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`${url} 응답 오류 (${res.status})`);
-  return res;
+  if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+  const h = u.hostname.toLowerCase();
+  if (!h.includes(".") || h.endsWith(".local") || h.endsWith(".internal") || h === "localhost") return false;
+  if (/^[\d.]+$/.test(h) || h.includes(":") || h.startsWith("[")) return false; // IP 주소로 직접 접근 금지
+  return true;
+}
+
+/** 공식 홈페이지(officialHosts)가 아닌 주소는 절대 가져오지 않습니다. 리다이렉트도 한 단계씩 확인합니다. */
+export async function fetchOfficial(game: GameConfig, url: string): Promise<Response> {
+  let current = url;
+  for (let hop = 0; hop < 5; hop++) {
+    const host = new URL(current).hostname;
+    if (!game.officialHosts.includes(host) || !isPublicWebUrl(current)) {
+      throw new Error(`공식 홈페이지가 아닌 주소라서 가져오지 않았어요: ${host}`);
+    }
+    const res = await fetch(current, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+        "Accept-Language": "ko-KR,ko;q=0.9",
+      },
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+      redirect: "manual",
+    });
+    const location = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && location) {
+      current = new URL(location, current).toString();
+      continue;
+    }
+    if (!res.ok) throw new Error(`${current} 응답 오류 (${res.status})`);
+    return res;
+  }
+  throw new Error(`${url} 리다이렉트가 너무 많아요`);
 }
 
 function getPath(obj: unknown, p: string): unknown {
@@ -97,7 +123,7 @@ async function jsonApiPosts(game: GameConfig, src: JsonApiSource, key: string): 
 
 async function htmlPosts(game: GameConfig, src: HtmlSource, key: string): Promise<Post[]> {
   const max = src.maxPosts ?? 20;
-  const pattern = new RegExp(src.linkPattern, "i");
+  const pattern = new RegExp(src.linkPattern ?? "$^", "i");
   const urls = await cached(`${key}:list`, LIST_TTL, async () => {
     const out: string[] = [];
     for (let page = 1; out.length < max && page <= 10; page++) {
@@ -105,11 +131,24 @@ async function htmlPosts(game: GameConfig, src: HtmlSource, key: string): Promis
       const $ = cheerio.load(await (await fetchOfficial(game, pageUrl)).text());
       const before = out.length;
       $("a[href]").each((_, a) => {
-        const href = ($(a).attr("href") ?? "").split(/[?#]/)[0];
-        if (!pattern.test(href)) return;
-        const abs = new URL(href, pageUrl).toString();
-        if (!out.includes(abs)) out.push(abs);
+        const raw = $(a).attr("href") ?? "";
+        // 링크 모양은 경로만 보고 판단하되, 주소는 ?n4ArticleSN=123 같은 쿼리까지 그대로 씁니다
+        if (!pattern.test(raw.split(/[?#]/)[0])) return;
+        const url = new URL(raw, pageUrl);
+        url.hash = "";
+        const abs = url.toString();
+        // 대소문자만 다른 같은 링크(n4ArticleSN / n4articlesn)는 하나로
+        if (!out.some((u) => u.toLowerCase() === abs.toLowerCase())) out.push(abs);
       });
+      if (src.idAttribute && src.detailUrl) {
+        const attr = src.idAttribute;
+        $(`[${attr}]`).each((_, el) => {
+          const id = ($(el).attr(attr) ?? "").trim();
+          if (!/^[\w-]+$/.test(id)) return;
+          const abs = new URL(src.detailUrl!.replace("{id}", id), pageUrl).toString();
+          if (!out.includes(abs)) out.push(abs);
+        });
+      }
       if (out.length === before) break;
     }
     return out.slice(0, max);
@@ -122,7 +161,12 @@ async function htmlPosts(game: GameConfig, src: HtmlSource, key: string): Promis
       const date = toIsoDate(src.dateSelector ? $(src.dateSelector).first().text() : "");
       // 이벤트 기간처럼 본문 밖에 있는 정보는 본문 맨 앞에 붙여 둡니다
       const period = src.periodSelector ? cleanText($(src.periodSelector).first().text()).replace(/\n/g, " ") : "";
-      const body = htmlToText($(src.contentSelector).first().html() ?? "", url);
+      // 본문이 여러 영역으로 나뉜 사이트도 있어서, 선택자에 맞는 영역을 모두 이어 붙입니다
+      const bodyHtml = $(src.contentSelector)
+        .toArray()
+        .map((el) => $.html(el))
+        .join("\n");
+      const body = htmlToText(bodyHtml, url);
       const text = period ? `기간: ${period}\n${body}` : body;
       return { id: url, title, date, text } satisfies Post;
     }).catch((err) => {
@@ -174,7 +218,60 @@ async function postsFrom(game: GameConfig, src: Source, key: string): Promise<Po
       return htmlPosts(game, src, key);
     case "files":
       return filePosts(src);
+    case "auto":
+      return autoPosts(game, src, key);
   }
+}
+
+export const sourceKind = (src: Source): BoardKind => src.kind ?? (src.label?.includes("이벤트") ? "event" : "update");
+
+// ---------- auto (등록되지 않은 게임) ----------
+
+/** 목록 페이지에서 같은 사이트 링크와 글자를 모읍니다. */
+export async function collectLinks(game: GameConfig, listUrl: string) {
+  const html = await (await fetchOfficial(game, listUrl)).text();
+  const $ = cheerio.load(html);
+  const seen = new Set<string>();
+  const links: { url: string; text: string }[] = [];
+  $("a[href]").each((_, a) => {
+    const href = $(a).attr("href") ?? "";
+    if (/^(javascript:|mailto:|#)/i.test(href)) return;
+    let abs: URL;
+    try {
+      abs = new URL(href, listUrl);
+    } catch {
+      return;
+    }
+    abs.hash = "";
+    if (!game.officialHosts.includes(abs.hostname) || seen.has(abs.toString())) return;
+    const text = ($(a).text() || $(a).attr("title") || $(a).find("img").attr("alt") || "").replace(/\s+/g, " ").trim();
+    if (text.length < 2) return;
+    seen.add(abs.toString());
+    links.push({ url: abs.toString(), text: text.slice(0, 100) });
+  });
+  return { html, links: links.slice(0, 250) };
+}
+
+async function autoPosts(game: GameConfig, src: AutoSource, key: string): Promise<Post[]> {
+  const max = src.maxPosts ?? 8;
+  const urls =
+    src.links ??
+    (await cached(`${key}:list`, LIST_TTL, async () => {
+      const { html, links } = await collectLinks(game, src.listUrl);
+      const picked = await pickPostLinks(game.name, src.listUrl, links, mainTextPreview(html), max);
+      // 목록이 아니라 글 하나짜리 페이지면 그 페이지 자체를 읽습니다
+      return picked.isSinglePost ? [src.listUrl] : picked.urls;
+    }));
+  const posts = await mapLimit(urls.slice(0, max), CONCURRENCY, (url) =>
+    cached(`${key}:post:${url}`, POST_TTL, async () => {
+      const page = extractMain(await (await fetchOfficial(game, url)).text(), url);
+      return { id: url, title: page.title, date: page.date, text: page.text } satisfies Post;
+    }).catch((err) => {
+      console.warn(`[sources] ${game.id} ${url} 실패:`, err);
+      return null;
+    }),
+  );
+  return posts.filter((p): p is Post => !!p && p.text.length >= 80);
 }
 
 /**
@@ -185,7 +282,8 @@ export async function getPosts(game: GameConfig): Promise<Post[]> {
   const results = await Promise.allSettled(
     gameSources(game).map(async (src, i) => {
       const posts = await postsFrom(game, src, `${game.id}:${i}`);
-      return src.label ? posts.map((p) => ({ ...p, title: `[${src.label}] ${p.title}` })) : posts;
+      const kind = sourceKind(src);
+      return posts.map((p) => ({ ...p, kind, title: src.label ? `[${src.label}] ${p.title}` : p.title }));
     }),
   );
   const ok = results.filter((r) => r.status === "fulfilled");

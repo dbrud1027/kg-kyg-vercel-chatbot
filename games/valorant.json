@@ -1,0 +1,32 @@
+{
+  "id": "valorant",
+  "name": "발로란트",
+  "aliases": ["발로", "valorant", "val", "발로란트", "발란트"],
+  "emoji": "🎯",
+  "officialHosts": ["playvalorant.com"],
+  "examples": ["최신 패치 노트 요약해 주세요", "신규 요원 허시는 언제 나왔어요?", "PC방 VAL조각 이벤트 기간 알려 주세요"],
+  "sources": [
+    {
+      "label": "업데이트",
+      "kind": "update",
+      "type": "html",
+      "listUrl": "https://playvalorant.com/ko-kr/news/tags/patch-notes/",
+      "linkPattern": "^/ko-kr/news/game-updates/[^/]+/?$",
+      "titleSelector": "h1[data-testid=title]",
+      "dateSelector": ".metadata time",
+      "contentSelector": "section[data-testid=ArticleRichTextBlade], section[data-testid=RichTextPatchNotesBlade]",
+      "maxPosts": 15
+    },
+    {
+      "label": "이벤트",
+      "kind": "event",
+      "type": "html",
+      "listUrl": "https://playvalorant.com/ko-kr/news/announcements/",
+      "linkPattern": "^/ko-kr/news/announcements/[^/]+/?$",
+      "titleSelector": "h1[data-testid=title]",
+      "dateSelector": ".metadata time",
+      "contentSelector": "section[data-testid=ArticleRichTextBlade]",
+      "maxPosts": 15
+    }
+  ]
+}

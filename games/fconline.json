@@ -1,0 +1,21 @@
+{
+  "id": "fconline",
+  "name": "FC 온라인",
+  "aliases": ["피파", "피온", "fc온라인", "fconline", "fc online", "피파온라인", "피파 온라인"],
+  "emoji": "⚽",
+  "officialHosts": ["fconline.nexon.com"],
+  "examples": ["최근 신규 선수 업데이트 알려주세요", "다음 정기점검 언제예요?", "최근 업데이트 요약해 주세요"],
+  "sources": [
+    {
+      "label": "업데이트",
+      "kind": "update",
+      "type": "html",
+      "listUrl": "https://fconline.nexon.com/news/notice/list?n4PageNo={page}",
+      "linkPattern": "^/news/notice/view$",
+      "titleSelector": ".view_header .subject",
+      "dateSelector": ".view_header .date",
+      "contentSelector": ".content_body",
+      "maxPosts": 20
+    }
+  ]
+}
