@@ -437,6 +437,18 @@ function Hero({ subtitle }: { subtitle: string }) {
   );
 }
 
+/** 첫 화면 오른쪽 아래의 관리자 페이지 바로가기 */
+function AdminLink() {
+  return (
+    <a
+      href="/admin"
+      className="fixed bottom-4 right-4 z-10 flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/90 px-3.5 py-2 text-sm font-medium text-violet-700 shadow-md backdrop-blur transition hover:-translate-y-0.5 hover:bg-violet-50 dark:border-white/10 dark:bg-[#1e1a2e]/90 dark:text-violet-200"
+    >
+      🔐 관리자
+    </a>
+  );
+}
+
 const inputClass =
   "min-w-0 flex-1 rounded-2xl border border-violet-200 bg-white/95 px-4 py-3 shadow-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200 dark:border-white/10 dark:bg-white/5 dark:focus:ring-violet-900";
 
@@ -476,6 +488,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
           서비스 개선을 위해 이름, 질문, 질문한 게임과 시간이 기록돼요.
         </p>
       </div>
+      <AdminLink />
     </main>
   );
 }
@@ -537,6 +550,7 @@ function GamePicker({
           ))}
         </div>
       </div>
+      <AdminLink />
     </main>
   );
 }
