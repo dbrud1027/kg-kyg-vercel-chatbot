@@ -651,18 +651,22 @@ function Splash() {
     return () => clearTimeout(t);
   }, []);
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center" aria-label="개미 로딩 중">
+    <main
+      className="flex min-h-dvh flex-col items-center justify-center px-4 pb-[clamp(110px,22vh,220px)] text-center"
+      aria-label="개미 로딩 중"
+    >
+      {/* 아래 뭉게구름 위에 흰 글자가 얹히지 않게, 내용을 살짝 위로 올려 하늘 위에 둠 (pb) */}
       <SkyScene />
       <div className="mascot-pop">
         <div className="mascot-float">
           <Mascot size={200} />
         </div>
       </div>
+      {/* 영문 이름이 메인, 한글 이름은 작게 */}
       <h1 className="splash-text mt-4 text-5xl font-black tracking-tight text-[#2b3990] dark:text-sky-100">
-        개미 <span className="align-middle text-2xl font-bold text-[#1f5fbf] dark:text-sky-300">gamei</span>
+        gamei <span className="align-middle text-2xl font-bold text-[#1f5fbf] dark:text-sky-300">개미</span>
       </h1>
-      {/* 하늘 배경에 묻히지 않게: 진한 남색 글자 + 흰 둥근 바탕 */}
-      <p className="splash-text mt-3 rounded-3xl bg-white/85 px-5 py-1.5 text-lg leading-snug font-medium text-[#1f2d6b] sm:rounded-full dark:bg-white/10 dark:text-slate-100">
+      <p className="splash-text mt-3 text-lg font-medium text-white">
         게임 세계의 업데이트 소식을
         <br className="sm:hidden" /> 안내하는 여행 가이드
       </p>
