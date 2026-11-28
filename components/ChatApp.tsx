@@ -692,7 +692,8 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
     <>
       {/* 배경은 화면 밖에 둬야 등장 효과(transform) 때문에 가운데만 덮이는 일이 없어요 */}
       <SkyScene />
-    <main className="fade-in mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
+    {/* 로딩 화면과 같은 높이에 오도록 똑같이 아래 여백(pb)을 줘서 살짝 위로 올림 → 넘어갈 때 자연스럽게 이어짐 */}
+    <main className="fade-in mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 pt-10 pb-[calc(clamp(110px,22vh,220px)+32px)] text-center">
       <div className="w-full rounded-[2rem] border border-white/80 bg-white/80 px-6 py-8 shadow-xl shadow-sky-200/60 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-none">
         <div className="mascot-float flex justify-center">
           <Mascot size={150} />
