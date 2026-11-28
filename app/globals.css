@@ -8,7 +8,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  /* 화면 전체: 귀여운 둥근 글씨체(주아), 채팅 말풍선·입력창: 읽기 편한 프리텐다드 (.font-reading) */
+  --font-sans: var(--font-cute), "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-reading: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -145,6 +147,11 @@ body {
   .fade-in {
     animation: none;
   }
+}
+
+/* 채팅 말풍선(개미·나)과 입력창은 원래 글씨체 그대로 */
+.font-reading {
+  font-family: var(--font-reading);
 }
 
 /* 챗봇 답변(마크다운) 스타일 */

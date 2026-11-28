@@ -401,7 +401,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
         {messages.map((m, i) =>
           m.role === "user" ? (
             <div key={i} className="flex justify-end">
-              <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--accent)] px-4 py-2.5 text-white shadow-sm transition-colors duration-700">
+              <div className="font-reading max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--accent)] px-4 py-2.5 text-white shadow-sm transition-colors duration-700">
                 {m.content}
               </div>
             </div>
@@ -412,7 +412,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
               </div>
               <div
                 className={
-                  "relative " +
+                  "font-reading relative " +
                   (m.alert
                     ? "max-w-[80%] rounded-2xl rounded-tl-md border-2 border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-md dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-100"
                     : "max-w-[80%] rounded-2xl rounded-tl-md border border-sky-100 bg-white/95 px-4 py-3 text-slate-800 shadow-sm dark:border-white/10 dark:bg-[#15223a]/95 dark:text-slate-100")
@@ -826,7 +826,7 @@ function Composer({
           }
         }}
         placeholder={listening ? "듣고 있어요… 말씀해 주세요 🎧" : placeholder}
-        className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 outline-none"
+        className="font-reading max-h-32 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 outline-none"
       />
       <button
         type="submit"

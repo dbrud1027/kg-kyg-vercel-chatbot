@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { Jua } from "next/font/google";
 import "./globals.css";
+
+/** 화면 전체에 쓰는 귀여운 둥근 글씨체 '주아' (채팅 말풍선·입력창은 읽기 편한 프리텐다드 유지) */
+const jua = Jua({ weight: "400", subsets: ["latin"], display: "swap", preload: false, variable: "--font-cute" });
 
 export const metadata: Metadata = {
   // 링크 미리보기 이미지 주소의 기준 (Vercel이 배포 주소를 환경 변수로 넣어 줌)
@@ -13,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className="h-full antialiased">
+    <html lang="ko" className={`${jua.variable} h-full antialiased`}>
       <head>
         <link
           rel="stylesheet"
