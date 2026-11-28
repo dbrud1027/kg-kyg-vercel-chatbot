@@ -64,7 +64,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   rules: {
     notFoundMessage: "정보를 찾지 못했어요. 조금 더 열심히 공부할게요. 📚✏️",
-    greeting: "{game} 소식을 전하러 왔다냥! 📣\n\n궁금한 업데이트나 이벤트를 물어봐 주세요. 공식 홈페이지 공지를 찾아서 정리해 드릴게요.",
+    greeting: "{game} 업데이트 소식을 전해 드릴게요! 📣\n\n궁금한 업데이트나 이벤트를 물어봐 주세요. 공식 홈페이지 공지를 찾아서 정리해 드릴게요.",
     extraRules: "",
     excludeBugFixes: true,
     maxImages: 8,

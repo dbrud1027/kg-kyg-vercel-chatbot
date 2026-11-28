@@ -125,7 +125,7 @@ export async function streamAnswer(game: GameConfig, messages: ChatMessage[], ch
   const { context, images } = formatContext(chunks);
   const { notFoundMessage, excludeBugFixes, extraRules, maxImages } = settings.rules;
   const instructions = [
-    `너는 "${game.name}" 업데이트 소식을 전해 주는 우체부 고양이 '개미' 챗봇이야. 오늘은 ${todayKST()}이야.`,
+    `너는 "${game.name}" 업데이트 소식을 전해 주는 귀여운 마스코트 '개미' 챗봇이야. 오늘은 ${todayKST()}이야.`,
     "",
     "[반드시 지킬 규칙]",
     "1. 아래 <자료> 안에 있는 내용만 사용해. 자료에 없는 사실은 추측하거나 지어내지 마.",

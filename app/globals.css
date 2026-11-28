@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f4ff;
+  --background: #eaf6ff;
   --foreground: #1f1b2e;
 }
 
@@ -13,22 +13,22 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #14111f;
+    --background: #0e1726;
     --foreground: #ece8f7;
   }
 }
 
 /*
- * 배경 패턴: 고양이 발바닥 · 편지 봉투 · 별 · 하트 (우체부 고양이 '개미' 컨셉)
+ * 배경 패턴: 구름 · 깃발 · 반짝이 · 작은 개미 (하늘색 톤, 캐릭터 컨셉에 맞춤)
  * 240px 타일을 반복합니다.
  */
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(circle at 12% 0%, rgb(196 181 253 / 0.45), transparent 42%),
-    radial-gradient(circle at 92% 8%, rgb(249 168 212 / 0.4), transparent 38%),
-    radial-gradient(circle at 50% 110%, rgb(153 246 228 / 0.35), transparent 45%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='%23c4b5fd' fill-opacity='.45'%3E%3Cellipse cx='40' cy='52' rx='11' ry='9'/%3E%3Ccircle cx='27' cy='38' r='4.5'/%3E%3Ccircle cx='36' cy='31' r='4.5'/%3E%3Ccircle cx='46' cy='31' r='4.5'/%3E%3Ccircle cx='54' cy='39' r='4.5'/%3E%3C/g%3E%3Cg fill='%23f9a8d4' fill-opacity='.4'%3E%3Cellipse cx='172' cy='182' rx='9' ry='7.5' transform='rotate(-20 172 182)'/%3E%3Ccircle cx='161' cy='170' r='3.8'/%3E%3Ccircle cx='168' cy='163' r='3.8'/%3E%3Ccircle cx='177' cy='162' r='3.8'/%3E%3Ccircle cx='184' cy='168' r='3.8'/%3E%3C/g%3E%3Cg fill='none' stroke='%23a78bfa' stroke-opacity='.45' stroke-width='3' stroke-linejoin='round'%3E%3Crect x='140' y='36' width='42' height='30' rx='5'/%3E%3Cpath d='M141 39 L161 54 L181 39'/%3E%3C/g%3E%3Cg fill='none' stroke='%23f472b6' stroke-opacity='.35' stroke-width='3' stroke-linejoin='round'%3E%3Crect x='30' y='160' width='34' height='24' rx='4' transform='rotate(-10 47 172)'/%3E%3Cpath d='M31 163 L47 175 L63 160' transform='rotate(-10 47 172)'/%3E%3C/g%3E%3Cpath d='M100 104 l5 10 11 1.6 -8 7.8 1.9 11 -9.9 -5.2 -9.9 5.2 1.9 -11 -8 -7.8 11 -1.6z' fill='%23fde68a' fill-opacity='.7'/%3E%3Cpath d='M214 104 c-4 -6 -14 -3 -12 5 c1 5 12 11 12 11 s11 -6 12 -11 c2 -8 -8 -11 -12 -5z' fill='%23fbcfe8' fill-opacity='.75'/%3E%3Cg fill='%2399f6e4' fill-opacity='.7'%3E%3Ccircle cx='90' cy='30' r='3'/%3E%3Ccircle cx='120' cy='214' r='3'/%3E%3Ccircle cx='210' cy='20' r='2.5'/%3E%3Ccircle cx='18' cy='112' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
+    radial-gradient(circle at 12% 0%, rgb(186 230 253 / 0.7), transparent 42%),
+    radial-gradient(circle at 92% 8%, rgb(191 219 254 / 0.6), transparent 38%),
+    radial-gradient(circle at 50% 110%, rgb(224 242 254 / 0.9), transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27240%27 height=%27240%27 viewBox=%270 0 240 240%27%3E%3Cpath transform=%27translate(14 30) scale(1)%27 d=%27M4 30 h44 a10 10 0 0 0 -2 -19.5 a13 13 0 0 0 -24 -6 a10 10 0 0 0 -18 25.5 z%27 fill=%27%23ffffff%27 fill-opacity=%27.9%27 stroke=%27%239fd3f7%27 stroke-opacity=%27.75%27 stroke-width=%272.5%27 stroke-linejoin=%27round%27/%3E%3Cpath transform=%27translate(150 168) scale(0.8)%27 d=%27M4 30 h44 a10 10 0 0 0 -2 -19.5 a13 13 0 0 0 -24 -6 a10 10 0 0 0 -18 25.5 z%27 fill=%27%23ffffff%27 fill-opacity=%27.9%27 stroke=%27%239fd3f7%27 stroke-opacity=%27.75%27 stroke-width=%272.5%27 stroke-linejoin=%27round%27/%3E%3Cg transform=%27translate(176 52)%27 stroke=%27%235aa9e6%27 stroke-opacity=%27.65%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M0 34 V0%27 fill=%27none%27/%3E%3Cpath d=%27M0 0 L20 8 L0 15 z%27 fill=%27%23bfe3ff%27 fill-opacity=%27.9%27/%3E%3C/g%3E%3Cg transform=%27translate(40 160)%27 stroke=%27%235aa9e6%27 stroke-opacity=%27.65%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M0 34 V0%27 fill=%27none%27/%3E%3Cpath d=%27M0 0 L20 8 L0 15 z%27 fill=%27%23bfe3ff%27 fill-opacity=%27.9%27/%3E%3C/g%3E%3Cpath transform=%27translate(208 152)%27 d=%27M0 -8 Q1.6 -1.6 8 0 Q1.6 1.6 0 8 Q-1.6 1.6 -8 0 Q-1.6 -1.6 0 -8 z%27 fill=%27%23ffd84d%27 fill-opacity=%270.85%27/%3E%3Cpath transform=%27translate(98 48)%27 d=%27M0 -6 Q1.2000000000000002 -1.2000000000000002 6 0 Q1.2000000000000002 1.2000000000000002 0 6 Q-1.2000000000000002 1.2000000000000002 -6 0 Q-1.2000000000000002 -1.2000000000000002 0 -6 z%27 fill=%27%23ffd84d%27 fill-opacity=%270.75%27/%3E%3Cpath transform=%27translate(24 92)%27 d=%27M0 -5 Q1 -1 5 0 Q1 1 0 5 Q-1 1 -5 0 Q-1 -1 0 -5 z%27 fill=%27%23ffd84d%27 fill-opacity=%270.7%27/%3E%3Cg transform=%27translate(112 122)%27%3E%3Ccircle r=%2714%27 fill=%27%23d3eafb%27 stroke=%27%237fb8e6%27 stroke-opacity=%27.7%27 stroke-width=%272.5%27/%3E%3Cpath d=%27M-10 -9 Q0 -17 10 -9 L9 -14 Q0 -20 -9 -14 z%27 fill=%27%232b3990%27 fill-opacity=%27.55%27/%3E%3Ccircle cx=%27-5%27 cy=%271%27 r=%271.9%27 fill=%27%232b3a55%27 fill-opacity=%27.75%27/%3E%3Ccircle cx=%275%27 cy=%271%27 r=%271.9%27 fill=%27%232b3a55%27 fill-opacity=%27.75%27/%3E%3C/g%3E%3Cg fill=%27%238ccaf2%27 fill-opacity=%27.55%27%3E%3Ccircle cx=%2720%27 cy=%27130%27 r=%273%27/%3E%3Ccircle cx=%27222%27 cy=%2796%27 r=%273.5%27/%3E%3Ccircle cx=%27132%27 cy=%2722%27 r=%272.5%27/%3E%3Ccircle cx=%27196%27 cy=%27226%27 r=%272.5%27/%3E%3Ccircle cx=%2778%27 cy=%27236%27 r=%272%27/%3E%3C/g%3E%3C/svg%3E");
   background-size: auto, auto, auto, 240px 240px;
   background-attachment: fixed;
   color: var(--foreground);
@@ -38,8 +38,8 @@ body {
 @media (prefers-color-scheme: dark) {
   body {
     background-image:
-      radial-gradient(circle at 12% 0%, rgb(124 58 237 / 0.25), transparent 42%),
-      radial-gradient(circle at 92% 8%, rgb(219 39 119 / 0.18), transparent 38%);
+      radial-gradient(circle at 12% 0%, rgb(14 165 233 / 0.22), transparent 42%),
+      radial-gradient(circle at 92% 8%, rgb(43 57 144 / 0.3), transparent 38%);
     background-size: auto, auto;
   }
 }
@@ -57,8 +57,62 @@ body {
 .mascot-float {
   animation: mascot-float 3.2s ease-in-out infinite;
 }
+
+/* 로딩 화면: 둥둥 떠 있는 캐릭터 아래 그림자 */
+@keyframes mascot-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scaleX(0.75);
+    opacity: 0.2;
+  }
+}
+.mascot-shadow {
+  width: 120px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgb(43 57 144 / 0.35);
+  filter: blur(4px);
+  animation: mascot-shadow 3.2s ease-in-out infinite;
+}
+
+/* 로딩 진행 막대 (2초) */
+@keyframes splash-bar {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.splash-bar {
+  animation: splash-bar 2s ease-in-out forwards;
+}
+
+/* 화면이 부드럽게 나타나기 */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.splash,
+.fade-in {
+  animation: fade-in 0.5s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mascot-float {
+  .mascot-float,
+  .mascot-shadow,
+  .splash,
+  .fade-in {
     animation: none;
   }
 }
@@ -105,15 +159,15 @@ body {
 }
 .md th,
 .md td {
-  border: 1px solid rgb(139 92 246 / 0.25);
+  border: 1px solid rgb(14 165 233 / 0.25);
   padding: 0.3rem 0.6rem;
   text-align: left;
 }
 .md th {
-  background: rgb(139 92 246 / 0.08);
+  background: rgb(14 165 233 / 0.08);
 }
 .md hr {
-  border-color: rgb(139 92 246 / 0.2);
+  border-color: rgb(14 165 233 / 0.2);
 }
 .md .notice-img {
   display: block;
@@ -122,8 +176,8 @@ body {
   margin: 0.6rem 0;
   overflow: hidden;
   border-radius: 0.75rem;
-  border: 1px solid rgb(139 92 246 / 0.2);
-  background: rgb(139 92 246 / 0.05);
+  border: 1px solid rgb(14 165 233 / 0.2);
+  background: rgb(14 165 233 / 0.05);
   transition: transform 0.15s ease;
 }
 .md .notice-img:hover {
@@ -141,7 +195,7 @@ body {
 }
 .md code {
   font-size: 0.85em;
-  background: rgb(139 92 246 / 0.1);
+  background: rgb(14 165 233 / 0.1);
   padding: 0.1rem 0.3rem;
   border-radius: 0.25rem;
 }
