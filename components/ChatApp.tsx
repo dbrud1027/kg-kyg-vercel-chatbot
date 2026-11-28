@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { matchGame } from "@/lib/match";
+import { isMuted, setMuted, sfx } from "@/lib/sfx";
 import type { GameSummary, SignedGame } from "@/lib/types";
 
 type Message = {
@@ -69,8 +70,25 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  /** 예시 질문 버튼 (지금 공지로 답할 수 있는 질문만, 서버가 만들어 줌) */
+  const [examples, setExamples] = useState<string[]>([]);
+  const [muted, setMutedState] = useState(() => isMuted());
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const soundRef = useRef({ users: 0, chimed: -1 });
+
+  // 효과음: 내 말풍선이 새로 올라오면 '뿅', 개미의 답변이 나오기 시작하면 '띠링'
+  useEffect(() => {
+    const users = messages.filter((m) => m.role === "user").length;
+    if (users > soundRef.current.users) setTimeout(sfx.sent, 90);
+    soundRef.current.users = users;
+    const i = messages.length - 1;
+    const last = messages[i];
+    if (last?.role === "assistant" && last.content && i > soundRef.current.chimed && messages[i - 1]?.role === "user") {
+      soundRef.current.chimed = i;
+      sfx.reply();
+    }
+  }, [messages]);
 
   // 첫 진입 로딩 화면 → 2초 뒤 이름 입력
   useEffect(() => {
@@ -112,11 +130,25 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     focusInput();
   }
 
+  /** 예시 질문 버튼 받아오기 (공지로 답할 수 있는 질문만) */
+  function loadExamples(target: { gameId?: string; autoGame?: SignedGame }) {
+    setExamples([]);
+    fetch("/api/examples", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(target),
+    })
+      .then((r) => r.json())
+      .then((d: { questions?: string[] }) => setExamples(d.questions ?? []))
+      .catch(() => setExamples([]));
+  }
+
   /** 게임을 고르고 인사 (이전 대화는 화면에만 남김) */
   function selectGame(next: GameSummary) {
     setGame(next);
     setSigned(null);
     setNeedLink(false);
+    loadExamples({ gameId: next.id });
     setMessages((prev) => [
       ...archive(prev),
       { role: "assistant", local: true, content: `${next.emoji} ${greeting.replaceAll("{game}", `**${next.name}**`)}` },
@@ -129,6 +161,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
     setGame(null);
     setSigned(null);
     setNeedLink(false);
+    setExamples([]);
     setLoading(false);
     setMessages((prev) => [...archive(prev), { role: "assistant", local: true, content: ASK_GAME }]);
     focusInput();
@@ -158,6 +191,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
       setGame(data.game);
       setSigned(data.signed);
       setNeedLink(false);
+      loadExamples({ autoGame: data.signed });
       const counts = [
         data.updateCount ? `업데이트 공지 ${data.updateCount}개` : "",
         data.eventCount ? `이벤트 글 ${data.eventCount}개` : "",
@@ -309,6 +343,20 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
             🔄 <span className="hidden sm:inline">게임 바꾸기</span>
           </button>
         )}
+        <button
+          onClick={() => {
+            const next = !muted;
+            setMuted(next);
+            setMutedState(next);
+            if (!next) sfx.click();
+          }}
+          title={muted ? "효과음 켜기" : "효과음 끄기"}
+          aria-label={muted ? "효과음 켜기" : "효과음 끄기"}
+          aria-pressed={!muted}
+          className="rounded-full border border-sky-200 bg-white/90 px-2.5 py-1.5 text-sm transition hover:bg-sky-50 dark:border-sky-800 dark:bg-white/5"
+        >
+          {muted ? "🔇" : "🔊"}
+        </button>
         <a
           href="/admin"
           title="관리자 페이지"
@@ -364,9 +412,9 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
           </div>
         )}
 
-        {showExamples && game.examples.length > 0 && (
+        {showExamples && examples.length > 0 && (
           <div className="flex flex-wrap gap-2 pl-11">
-            {game.examples.map((ex) => (
+            {examples.map((ex) => (
               <Chip key={ex} onClick={() => ask(ex)}>
                 {ex}
               </Chip>
@@ -598,12 +646,19 @@ function Composer({
     setListening(true);
   }
 
+  /** 보내기 (버튼·엔터 공통): '톡' 소리 후 전송 */
+  const send = () => {
+    if (disabled || !value.trim()) return;
+    sfx.click();
+    onSend();
+  };
+
   return (
     <form
       className="mb-3 mt-2 flex items-end gap-2 rounded-3xl border border-sky-200 bg-white/95 p-2 shadow-lg shadow-sky-200/50 dark:border-white/10 dark:bg-[#15223a]/95 dark:shadow-none"
       onSubmit={(e) => {
         e.preventDefault();
-        onSend();
+        send();
       }}
     >
       {voiceSupported && (
@@ -627,7 +682,7 @@ function Composer({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            onSend();
+            send();
           }
         }}
         placeholder={listening ? "듣고 있어요… 말씀해 주세요 🎧" : placeholder}

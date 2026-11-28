@@ -230,6 +230,18 @@ export async function updateFailures(fn: (list: DiscoveryFailure[]) => Discovery
   await db().set("gamei:failures", fn(await listFailures()));
 }
 
+// ---------- 예시 질문 캐시 ----------
+
+type CachedExamples = { questions: string[]; at: number };
+
+/** 게임별 예시 질문 (최근 공지로 만든 것) — 6시간 동안 다시 만들지 않음 */
+export async function getCachedExamples(gameId: string, maxAgeMs: number): Promise<string[] | null> {
+  const hit = await db().get<CachedExamples>(`gamei:examples:${gameId}`);
+  return hit && Date.now() - hit.at < maxAgeMs ? hit.questions : null;
+}
+export const saveCachedExamples = (gameId: string, questions: string[]) =>
+  db().set(`gamei:examples:${gameId}`, { questions, at: Date.now() } satisfies CachedExamples);
+
 // ---------- 이용 제한 ----------
 
 const todayKey = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
