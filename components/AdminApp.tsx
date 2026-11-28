@@ -126,19 +126,66 @@ function Toast({ msg }: { msg: { text: string; error?: boolean } | null }) {
 
 // ---------- 차트 (단일 계열 막대: 브랜드 보라 한 가지 색, 값은 글자로 함께 표시) ----------
 
-function BarList({ rows, unit = "건", empty = "아직 데이터가 없어요" }: { rows: { name: string; count: number; sub?: string }[]; unit?: string; empty?: string }) {
+// ---------- 그래프 색 ----------
+// 항목마다 고정된 색 (순위가 바뀌어도 같은 항목은 같은 색). 색약·대비 검사를 통과한 8가지 색 [밝은 화면, 어두운 화면]
+type Pair = [string, string];
+const SERIES: Pair[] = [
+  ["#2a78d6", "#3987e5"], // 파랑
+  ["#eb6834", "#d95926"], // 주황
+  ["#1baf7a", "#199e70"], // 청록
+  ["#eda100", "#c98500"], // 노랑
+  ["#e87ba4", "#d55181"], // 분홍
+  ["#008300", "#0ca30c"], // 초록
+  ["#6250d6", "#9085e9"], // 보라
+  ["#e34948", "#e66767"], // 빨강
+];
+/** 진짜 분류가 아닌 항목('게임과 무관', '분류 실패', 9번째 이후 게임)은 회색 */
+const NEUTRAL: Pair = ["#8c8b84", "#77766f"];
+
+const CATEGORY_COLOR: Record<string, Pair> = {
+  "코디·아이템": SERIES[0],
+  이벤트: SERIES[1],
+  "업데이트·패치": SERIES[2],
+  점검: SERIES[3],
+  밸런스: SERIES[4],
+  "보상·쿠폰": SERIES[5],
+  "기타 게임 질문": SERIES[6],
+  "버그·오류": SERIES[7],
+};
+
+/** 처리 결과는 의미가 있는 상태 색 + 아이콘 (색만으로 구분하지 않도록) */
+const STATUS_STYLE: Record<string, { color: Pair; icon: string }> = {
+  답변함: { color: ["#0ca30c", "#0ca30c"], icon: "✅" },
+  "정보 없음": { color: ["#fab219", "#fab219"], icon: "⚠️" },
+  "관련 없는 질문": { color: NEUTRAL, icon: "➖" },
+  "이용 제한": { color: ["#ec835a", "#ec835a"], icon: "⏳" },
+  차단됨: { color: ["#d03b3b", "#d03b3b"], icon: "⛔" },
+  오류: { color: ["#d03b3b", "#d03b3b"], icon: "❌" },
+};
+
+type BarRow = { name: string; count: number; sub?: string; color?: Pair; icon?: string };
+
+function BarList({ rows, unit = "건", empty = "아직 데이터가 없어요" }: { rows: BarRow[]; unit?: string; empty?: string }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   if (!rows.some((r) => r.count > 0)) return <p className="py-6 text-center text-sm text-slate-500">{empty}</p>;
   return (
     <table className="w-full text-sm">
       <tbody>
-        {rows.map((r) => (
-          <tr key={r.name} className="group" title={`${r.name}: ${r.count.toLocaleString()}${unit}${r.sub ? ` · ${r.sub}` : ""}`}>
-            <td className="w-32 truncate py-1.5 pr-3 align-middle text-slate-700 dark:text-slate-300">{r.name}</td>
+        {rows.map((r) => {
+          const [light, dark] = r.color ?? ["#7c3aed", "#8b5cf6"];
+          const colorVars = { "--c": light, "--cd": dark } as React.CSSProperties;
+          return (
+          <tr key={r.name} className="group" style={colorVars} title={`${r.name}: ${r.count.toLocaleString()}${unit}${r.sub ? ` · ${r.sub}` : ""}`}>
+            <td className="w-36 truncate py-1.5 pr-3 align-middle text-slate-700 dark:text-slate-300">
+              {/* 막대와 같은 색 점 + 이름: 색과 글자로 함께 구분 */}
+              <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-[var(--c)] align-middle dark:bg-[var(--cd)]" aria-hidden />
+              {r.icon && <span className="mr-1" aria-hidden>{r.icon}</span>}
+              {r.name}
+            </td>
             <td className="py-1.5 align-middle">
               <div className="h-3.5 w-full">
                 <div
-                  className="h-full rounded-r-[4px] bg-[#7c3aed] transition-opacity group-hover:opacity-80 dark:bg-[#8b5cf6]"
+                  className="h-full rounded-r-[4px] bg-[var(--c)] transition-opacity group-hover:opacity-80 dark:bg-[var(--cd)]"
                   style={{ width: `${(r.count / max) * 100}%`, minWidth: r.count ? 3 : 0 }}
                 />
               </div>
@@ -148,7 +195,8 @@ function BarList({ rows, unit = "건", empty = "아직 데이터가 없어요" }
               {r.sub && <span className="block text-[11px] text-slate-400">{r.sub}</span>}
             </td>
           </tr>
-        ))}
+          );
+        })}
       </tbody>
     </table>
   );
@@ -379,6 +427,11 @@ function Login({ onDone }: { onDone: () => Promise<void> }) {
 
 function Dashboard({ data, openFailures }: { data: Overview; openFailures: number }) {
   const s = data.stats;
+  // 게임 색: 지원 게임 목록 순서로 고정 (8개까지), 그 밖의 게임(자동 분석 등)은 회색
+  const gameColor = (name: string): Pair => {
+    const i = data.games.findIndex((g) => g.name === name);
+    return i >= 0 && i < SERIES.length ? SERIES[i] : NEUTRAL;
+  };
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -389,16 +442,23 @@ function Dashboard({ data, openFailures }: { data: Overview; openFailures: numbe
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="질문 분류" desc="GPT가 질문마다 자동으로 분류한 결과예요.">
-          <BarList rows={s.byCategory} />
+          <BarList rows={s.byCategory.map((c) => ({ ...c, color: CATEGORY_COLOR[c.name] ?? NEUTRAL }))} />
         </Section>
         <Section title="최근 14일 질문 수" desc="막대에 마우스를 올리면 그날 질문 수가 보여요.">
           <DailyChart days={s.byDay} />
         </Section>
         <Section title="게임별 질문" desc="아래 작은 숫자는 '정보 없음'으로 끝난 질문 수예요.">
-          <BarList rows={s.byGame.map((g) => ({ name: g.name, count: g.count, sub: g.notFound ? `정보 없음 ${g.notFound}` : undefined }))} />
+          <BarList
+            rows={s.byGame.map((g) => ({
+              name: g.name,
+              count: g.count,
+              sub: g.notFound ? `정보 없음 ${g.notFound}` : undefined,
+              color: gameColor(g.name),
+            }))}
+          />
         </Section>
         <Section title="처리 결과">
-          <BarList rows={s.byStatus} />
+          <BarList rows={s.byStatus.map((st) => ({ ...st, color: STATUS_STYLE[st.name]?.color ?? NEUTRAL, icon: STATUS_STYLE[st.name]?.icon }))} />
         </Section>
       </div>
       <Section title="많이 질문한 사용자">
