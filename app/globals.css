@@ -98,6 +98,46 @@ body {
   animation: fade-in 0.5s ease-out both;
 }
 
+/* 첫 화면·이름 화면의 하늘 배경 색 (무테 단색) */
+.sky-scene {
+  --sky-bg: #a8d3f5;
+  --sky-cloud: #ffffff;
+  --sky-back: #dcefff;
+}
+@media (prefers-color-scheme: dark) {
+  .sky-scene {
+    --sky-bg: #172a47;
+    --sky-cloud: #2f4870;
+    --sky-back: #22385a;
+  }
+}
+
+/* 떠다니는 구름이 천천히 좌우로 흔들림 (속도를 조금씩 다르게) */
+@keyframes sky-drift {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+.sky-drift-a {
+  animation: sky-drift 9s ease-in-out infinite alternate;
+}
+.sky-drift-b {
+  animation: sky-drift 12s ease-in-out -3s infinite alternate;
+}
+.sky-drift-c {
+  animation: sky-drift 7s ease-in-out -5s infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-drift-a,
+  .sky-drift-b,
+  .sky-drift-c {
+    animation: none;
+  }
+}
+
 /* 반응 고르기 창이 톡 튀어나오고, 남긴 반응 배지가 뿅 붙는 효과 */
 @keyframes reaction-pop {
   0% {

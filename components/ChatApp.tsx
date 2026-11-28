@@ -7,6 +7,7 @@ import { matchGame } from "@/lib/match";
 import { sfx } from "@/lib/sfx";
 import { themeFor } from "@/lib/themes";
 import { detectTravel } from "@/lib/travel";
+import SkyScene from "@/components/SkyScene";
 import type { GameSummary, SignedGame } from "@/lib/types";
 
 type Message = {
@@ -651,7 +652,7 @@ function Splash() {
   }, []);
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center" aria-label="개미 로딩 중">
-      <Backdrop />
+      <SkyScene />
       <div className="mascot-pop">
         <div className="mascot-float">
           <Mascot size={200} />
@@ -682,7 +683,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
   return (
     <>
       {/* 배경은 화면 밖에 둬야 등장 효과(transform) 때문에 가운데만 덮이는 일이 없어요 */}
-      <Backdrop />
+      <SkyScene />
     <main className="fade-in mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
       <div className="w-full rounded-[2rem] border border-white/80 bg-white/80 px-6 py-8 shadow-xl shadow-sky-200/60 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-none">
         <div className="mascot-float flex justify-center">
