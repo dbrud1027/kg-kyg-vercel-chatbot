@@ -704,7 +704,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
             onChange={(e) => setName(e.target.value)}
             placeholder="여행자 이름(닉네임)"
             aria-label="이름"
-            className={inputClass}
+            className={`font-reading ${inputClass}`}
           />
           <button className={`rounded-2xl px-5 font-semibold text-white shadow-sm transition ${NAVY}`}>출발! ✈️</button>
         </form>
