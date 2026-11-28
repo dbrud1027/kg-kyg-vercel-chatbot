@@ -13,6 +13,8 @@ type Message = {
   local?: boolean;
   /** 비어 있는 동안 보여 줄 '작업 중' 문구 */
   pending?: string;
+  /** 강조해서 보여 줄 안내 (게임 탐색 실패 등) */
+  alert?: boolean;
 };
 
 type DiscoverResponse =
@@ -21,8 +23,36 @@ type DiscoverResponse =
 
 const SWITCH_WORDS = /(바꿔|바꿀|바꾸|변경|전환|넘어가|switch)/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
+const DEFAULT_GREETING =
+  "{game} 소식을 전하러 왔다냥! 📣\n\n궁금한 업데이트나 이벤트를 물어봐 주세요. 공식 홈페이지 공지를 찾아서 정리해 드릴게요.";
 
-export default function ChatApp({ games }: { games: GameSummary[] }) {
+/** 브라우저에 이름을 기억해 두기 (실패해도 동작에는 지장 없음) */
+const storage = {
+  get(key: string) {
+    try {
+      return localStorage.getItem(key) ?? "";
+    } catch {
+      return "";
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {}
+  },
+};
+
+const newSessionId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now() + Math.random());
+
+export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) {
+  const [userName, setUserName] = useState("");
+  const [nameReady, setNameReady] = useState(false);
+  // 대화 묶음 id: 화면을 미리 그릴 때가 아니라 첫 질문 때 만듭니다
+  const sessionRef = useRef("");
+  const sessionId = () => (sessionRef.current ||= newSessionId());
+  const [games, setGames] = useState(fileGames);
+  const [greeting, setGreeting] = useState(DEFAULT_GREETING);
   const [game, setGame] = useState<GameSummary | null>(null);
   /** 자동 분석한 게임의 서명된 설정 (질문할 때 서버로 함께 보냄) */
   const [signed, setSigned] = useState<SignedGame | null>(null);
@@ -34,26 +64,41 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // 저장된 이름 불러오기 + 관리자가 추가한 게임·인사말 받아오기
+  useEffect(() => {
+    const saved = storage.get("gamei:name");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저 저장소는 화면을 그린 뒤에만 읽을 수 있음
+    if (saved) setUserName(saved);
+    fetch("/api/games")
+      .then((r) => r.json())
+      .then((data: { games: GameSummary[]; greeting?: string }) => {
+        if (data.greeting) setGreeting(data.greeting);
+        if (data.games?.length) setGames([...fileGames, ...data.games.filter((g) => !fileGames.some((f) => f.id === g.id))]);
+      })
+      .catch(() => {});
+  }, [fileGames]);
+
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  const say = (content: string) => setMessages((prev) => [...prev, { role: "assistant", content, local: true }]);
-  const replaceLast = (content: string) =>
-    setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content, local: true }]);
+  const say = (content: string, extra: Partial<Message> = {}) =>
+    setMessages((prev) => [...prev, { role: "assistant", content, local: true, ...extra }]);
+  const replaceLast = (content: string, extra: Partial<Message> = {}) =>
+    setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content, local: true, ...extra }]);
 
   function selectGame(next: GameSummary, keepHistory = false) {
-    const greeting: Message = {
+    const hello: Message = {
       role: "assistant",
       local: true,
-      content: `${next.emoji} **${next.name}** 업데이트 요정이에요!\n\n궁금한 업데이트나 이벤트를 물어봐 주세요. 공식 홈페이지 소식을 찾아서 정리해 드릴게요.`,
+      content: `${next.emoji} ${greeting.replaceAll("{game}", `**${next.name}**`)}`,
     };
     setGame(next);
     setSigned(null);
     setNeedLink(false);
     setInput("");
     // 게임을 바꾸면 이전 게임 대화는 화면에만 남기고 서버로는 보내지 않습니다.
-    setMessages((prev) => (keepHistory ? [...prev.map((m) => ({ ...m, local: true })), greeting] : [greeting]));
+    setMessages((prev) => (keepHistory ? [...prev.map((m) => ({ ...m, local: true })), hello] : [hello]));
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -69,7 +114,7 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
       const res = await fetch("/api/discover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, url }),
+        body: JSON.stringify({ name, url, userName }),
       });
       data = (await res.json()) as DiscoverResponse;
     } catch {
@@ -93,9 +138,12 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
     } else {
       setNeedLink(true);
       replaceLast(
-        url
-          ? "앗, 이 링크에서는 공지 내용을 읽을 수 없었어요. 😢 **업데이트 공지 게시판 목록**이나 **공지 글 하나**의 링크를 다시 붙여 주시겠어요?"
-          : `**${name}**의 공식 홈페이지를 찾지 못했어요. 😢\n\n공식 홈페이지의 **업데이트 공지 게시판 링크**를 붙여 주시면, 그 링크로 바로 정리해 드릴게요!`,
+        data.reason === "disabled"
+          ? `**${name}**은(는) 아직 등록되지 않은 게임이에요.\n\n관리자에게 알려 두었어요! 공식 홈페이지의 **업데이트 공지 게시판 링크**를 알고 계시면 붙여 주세요.`
+          : url
+            ? "이 링크에서는 공지 내용을 읽을 수 없었어요.\n\n**업데이트 공지 게시판 목록**이나 **공지 글 하나**의 링크를 다시 붙여 주시겠어요?"
+            : `**${name}**의 공식 홈페이지를 찾지 못했어요.\n\n공식 홈페이지의 **업데이트 공지 게시판 링크**를 붙여 주시면, 그 링크로 바로 정리해 드릴게요!`,
+        { alert: true },
       );
     }
     setTimeout(() => inputRef.current?.focus(), 0);
@@ -124,12 +172,12 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
     if (!text || !game || loading) return;
 
     // 자동 분석 실패 후: 사용자가 준 링크로 다시 분석
-    if (needLink || !signed && game.auto) {
+    if (needLink || (!signed && game.auto)) {
       setMessages((prev) => [...prev, { role: "user", content: text, local: true }]);
       setInput("");
       const url = text.match(URL_RE)?.[0];
       if (url) void discover(game.name, url);
-      else say("공식 홈페이지의 업데이트 공지 링크(https://로 시작하는 주소)를 붙여 주세요! 🔗");
+      else say("공식 홈페이지의 업데이트 공지 링크(https://로 시작하는 주소)를 붙여 주세요! 🔗", { alert: true });
       return;
     }
 
@@ -153,6 +201,8 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
         body: JSON.stringify({
           gameId: signed ? undefined : game.id,
           autoGame: signed ?? undefined,
+          userName,
+          sessionId: sessionId(),
           messages: history.filter((m) => !m.local).map(({ role, content }) => ({ role, content })),
         }),
       });
@@ -165,13 +215,13 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
         if (done) break;
         answer += decoder.decode(value, { stream: true });
         const current = answer;
-        setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content: current }]);
+        setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content: current, alert: !res.ok }]);
       }
       if (!answer.trim()) throw new Error("빈 응답");
     } catch {
       setMessages((prev) => [
         ...prev.slice(0, -1),
-        { role: "assistant", content: "앗, 연결에 문제가 생겼어요. 잠시 후 다시 물어봐 주세요. 🙏" },
+        { role: "assistant", content: "앗, 연결에 문제가 생겼어요. 잠시 후 다시 물어봐 주세요. 🙏", alert: true },
       ]);
     } finally {
       setLoading(false);
@@ -190,25 +240,46 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `업데이트요정_${game.name}_${date}.md`;
+    a.download = `개미_${game.name}_${date}.md`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
+  if (!nameReady) {
+    return (
+      <NameStep
+        initial={userName}
+        onSubmit={(name) => {
+          setUserName(name);
+          storage.set("gamei:name", name);
+          setNameReady(true);
+        }}
+      />
+    );
+  }
+
   if (!game) {
-    return <GamePicker games={games} onSubmit={submitGameName} onPick={(g) => selectGame(g)} />;
+    return (
+      <GamePicker
+        games={games}
+        userName={userName}
+        onChangeName={() => setNameReady(false)}
+        onSubmit={submitGameName}
+        onPick={(g) => selectGame(g)}
+      />
+    );
   }
 
   const showExamples = !loading && !needLink && messages.filter((m) => !m.local).length === 0;
 
   return (
     <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col px-3 sm:px-4">
-      <header className="flex items-center gap-2 py-3">
-        <span className="text-2xl" aria-hidden>
-          🧚
-        </span>
+      <header className="mt-2 flex items-center gap-2 rounded-3xl border border-white/70 bg-white/75 px-3 py-2 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
+        <Mascot size={44} />
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-violet-500 dark:text-violet-300">업데이트 요정</p>
+          <p className="text-xs font-semibold text-violet-500 dark:text-violet-300">
+            개미 <span className="font-normal text-violet-400">· {userName}님과 대화 중</span>
+          </p>
           <h1 className="truncate text-lg font-bold">
             {game.emoji} {game.name}
           </h1>
@@ -216,7 +287,7 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
         <button
           onClick={downloadChat}
           disabled={!messages.some((m) => m.role === "user")}
-          className="rounded-full border border-violet-200 bg-white/70 px-3 py-1.5 text-sm text-violet-700 transition hover:bg-violet-50 disabled:opacity-40 dark:border-violet-800 dark:bg-white/5 dark:text-violet-200"
+          className="rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-sm text-violet-700 transition hover:bg-violet-50 disabled:opacity-40 dark:border-violet-800 dark:bg-white/5 dark:text-violet-200"
           title="대화를 마크다운 파일로 저장"
         >
           💾 <span className="hidden sm:inline">정리본 저장</span>
@@ -231,11 +302,11 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
           }}
           className="rounded-full bg-violet-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-violet-700"
         >
-          🔄 게임 바꾸기
+          🔄 <span className="hidden sm:inline">게임 바꾸기</span>
         </button>
       </header>
 
-      <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto py-2" aria-live="polite">
+      <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto py-4" aria-live="polite">
         {messages.map((m, i) =>
           m.role === "user" ? (
             <div key={i} className="flex justify-end">
@@ -245,10 +316,17 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
             </div>
           ) : (
             <div key={i} className="flex gap-2">
-              <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-lg shadow-sm dark:bg-white/10">
-                🧚
+              <div className="mt-1 shrink-0">
+                <Mascot size={36} round />
               </div>
-              <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-violet-100 bg-white/90 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/5">
+              <div
+                className={
+                  m.alert
+                    ? "max-w-[85%] rounded-2xl rounded-tl-md border-2 border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-md dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-100"
+                    : "max-w-[85%] rounded-2xl rounded-tl-md border border-violet-100 bg-white/90 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-[#1e1a2e]/90"
+                }
+              >
+                {m.alert && <p className="mb-1 text-sm font-bold text-amber-700 dark:text-amber-300">⚠️ 확인이 필요해요</p>}
                 {m.content ? (
                   <div className="md">
                     <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
@@ -264,12 +342,12 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
         )}
 
         {showExamples && game.examples.length > 0 && (
-          <div className="flex flex-wrap gap-2 pl-10">
+          <div className="flex flex-wrap gap-2 pl-11">
             {game.examples.map((ex) => (
               <button
                 key={ex}
                 onClick={() => ask(ex)}
-                className="rounded-full border border-violet-200 bg-white/80 px-3 py-1.5 text-sm text-violet-700 transition hover:bg-violet-50 dark:border-violet-800 dark:bg-white/5 dark:text-violet-200"
+                className="rounded-full border border-violet-200 bg-white/85 px-3 py-1.5 text-sm text-violet-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-violet-50 dark:border-violet-800 dark:bg-white/5 dark:text-violet-200"
               >
                 {ex}
               </button>
@@ -287,6 +365,25 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
         placeholder={needLink ? "공지 링크를 붙여 주세요 (https://…)" : "무엇이 궁금하세요?"}
       />
     </main>
+  );
+}
+
+/** 마스코트 '개미' (우체부 고양이) */
+function Mascot({ size, round = false }: { size: number; round?: boolean }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- 작은 정적 이미지라 그대로 사용
+    <img
+      src={size <= 96 ? "/mascot-192.png" : "/mascot.png"}
+      alt="개미"
+      width={size}
+      height={size}
+      className={
+        round
+          ? "rounded-full border border-violet-100 bg-white object-contain p-0.5 shadow-sm dark:border-white/10"
+          : "object-contain drop-shadow-sm"
+      }
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -326,59 +423,119 @@ function Thinking({ label = "공식 홈페이지 공지를 읽는 중" }: { labe
   );
 }
 
+function Hero({ subtitle }: { subtitle: string }) {
+  return (
+    <>
+      <div className="mascot-float mb-2 flex justify-center">
+        <Mascot size={168} />
+      </div>
+      <h1 className="text-4xl font-black tracking-tight text-violet-950 dark:text-violet-50">
+        개미 <span className="align-middle text-lg font-bold text-violet-400">gamei</span>
+      </h1>
+      <p className="mt-2 text-violet-700/80 dark:text-violet-200/80">{subtitle}</p>
+    </>
+  );
+}
+
+const inputClass =
+  "min-w-0 flex-1 rounded-2xl border border-violet-200 bg-white/95 px-4 py-3 shadow-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200 dark:border-white/10 dark:bg-white/5 dark:focus:ring-violet-900";
+
+function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  // 저장된 이름이 나중에 읽혀 오면 입력칸에도 반영
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    if (!name) setName(initial);
+  }
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
+      <div className="w-full rounded-[2rem] border border-white/70 bg-white/70 px-6 py-8 shadow-xl shadow-violet-200/50 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-none">
+        <Hero subtitle="새 소식 왔다냥! 게임 공지, 제가 대신 읽고 배달해 드릴게요. 📮" />
+        <form
+          className="mt-7 flex w-full gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = name.trim().slice(0, 20);
+            if (n) onSubmit(n);
+          }}
+        >
+          <input
+            autoFocus
+            value={name}
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="먼저 이름(닉네임)을 알려 주세요"
+            className={inputClass}
+          />
+          <button className="rounded-2xl bg-violet-600 px-5 font-semibold text-white shadow-sm transition hover:bg-violet-700">
+            시작
+          </button>
+        </form>
+        <p className="mt-3 text-xs text-violet-600/60 dark:text-violet-300/60">
+          서비스 개선을 위해 이름, 질문, 질문한 게임과 시간이 기록돼요.
+        </p>
+      </div>
+    </main>
+  );
+}
+
 function GamePicker({
   games,
+  userName,
+  onChangeName,
   onSubmit,
   onPick,
 }: {
   games: GameSummary[];
+  userName: string;
+  onChangeName: () => void;
   onSubmit: (name: string) => void;
   onPick: (g: GameSummary) => void;
 }) {
   const [name, setName] = useState("");
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
-      <div className="mb-4 text-6xl" aria-hidden>
-        🧚
-      </div>
-      <h1 className="text-3xl font-extrabold tracking-tight">업데이트 요정</h1>
-      <p className="mt-2 text-violet-700/80 dark:text-violet-200/80">
-        패치노트 다 읽기 귀찮을 때, 공식 업데이트 소식을 대신 읽고 정리해 드려요.
-      </p>
-
-      <form
-        className="mt-8 flex w-full gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) onSubmit(name);
-        }}
-      >
-        <input
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="어떤 게임을 하고 계신가요?"
-          className="min-w-0 flex-1 rounded-2xl border border-violet-200 bg-white/90 px-4 py-3 shadow-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-200 dark:border-white/10 dark:bg-white/5 dark:focus:ring-violet-900"
-        />
-        <button className="rounded-2xl bg-violet-600 px-5 font-semibold text-white shadow-sm transition hover:bg-violet-700">
-          시작
+      <div className="w-full rounded-[2rem] border border-white/70 bg-white/70 px-6 py-8 shadow-xl shadow-violet-200/50 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-none">
+        <Hero subtitle={`${userName}님, 어떤 게임 소식을 배달해 드릴까요?`} />
+        <button onClick={onChangeName} className="mt-1 text-xs text-violet-500 underline-offset-2 hover:underline">
+          이름 바꾸기
         </button>
-      </form>
 
-      <p className="mt-3 text-xs text-violet-600/70 dark:text-violet-300/70">
-        목록에 없는 게임도 입력해 보세요. 공식 홈페이지를 찾아 바로 분석해 드려요! 🔍
-      </p>
-
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {games.map((g) => (
-          <button
-            key={g.id}
-            onClick={() => onPick(g)}
-            className="rounded-full border border-violet-200 bg-white/80 px-4 py-2 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-violet-50 dark:border-white/10 dark:bg-white/5"
-          >
-            {g.emoji} {g.name}
+        <form
+          className="mt-6 flex w-full gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) onSubmit(name);
+          }}
+        >
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="어떤 게임을 하고 계신가요?"
+            className={inputClass}
+          />
+          <button className="rounded-2xl bg-violet-600 px-5 font-semibold text-white shadow-sm transition hover:bg-violet-700">
+            시작
           </button>
-        ))}
+        </form>
+
+        <p className="mt-3 text-xs text-violet-600/70 dark:text-violet-300/70">
+          목록에 없는 게임도 입력해 보세요. 공식 홈페이지를 찾아 바로 분석해 드려요! 🔍
+        </p>
+
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {games.map((g) => (
+            <button
+              key={g.id}
+              onClick={() => onPick(g)}
+              className="rounded-full border border-violet-200 bg-white/90 px-4 py-2 text-sm font-medium shadow-sm transition hover:-translate-y-0.5 hover:bg-violet-50 dark:border-white/10 dark:bg-white/5"
+            >
+              {g.emoji} {g.name}
+            </button>
+          ))}
+        </div>
       </div>
     </main>
   );
@@ -451,7 +608,7 @@ function Composer({
 
   return (
     <form
-      className="mb-3 mt-2 flex items-end gap-2 rounded-3xl border border-violet-200 bg-white/90 p-2 shadow-sm dark:border-white/10 dark:bg-white/5"
+      className="mb-3 mt-2 flex items-end gap-2 rounded-3xl border border-violet-200 bg-white/95 p-2 shadow-lg shadow-violet-200/40 dark:border-white/10 dark:bg-[#1e1a2e]/95 dark:shadow-none"
       onSubmit={(e) => {
         e.preventDefault();
         onSend();

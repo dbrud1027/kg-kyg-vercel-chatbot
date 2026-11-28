@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { listAdminGames } from "./store";
 import type { GameConfig, GameSummary } from "./types";
 
 const GAMES_DIR = path.join(process.cwd(), "games");
@@ -21,6 +22,11 @@ export function loadGames(): GameConfig[] {
 
 export function getGame(id: string): GameConfig | undefined {
   return loadGames().find((g) => g.id === id);
+}
+
+/** games 폴더의 게임 + 관리자 페이지에서 링크로 추가한 게임 */
+export async function findGame(id: string): Promise<GameConfig | undefined> {
+  return getGame(id) ?? (await listAdminGames()).find((g) => g.id === id);
 }
 
 export function toSummary(game: GameConfig): GameSummary {

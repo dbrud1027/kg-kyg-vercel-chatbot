@@ -91,7 +91,7 @@ const BUG_LINE =
 export const isBugFixLine = (line: string) => BUG_SECTION.test(line) || BUG_LINE.test(line);
 
 /** 게시글을 항목(섹션) 단위로 잘라 검색하기 좋게 만듭니다. 버그 수정 내용은 여기서 빠집니다. */
-export function chunkPosts(posts: Post[]): Chunk[] {
+export function chunkPosts(posts: Post[], { excludeBugFixes = true } = {}): Chunk[] {
   const chunks: Chunk[] = [];
   posts.forEach((post, postRank) => {
     const kind = post.kind ?? "update";
@@ -106,12 +106,14 @@ export function chunkPosts(posts: Post[]): Chunk[] {
     };
     for (const line of post.text.split("\n")) {
       const startsSection = SECTION_START.test(line) || BUG_SECTION.test(line);
-      if (startsSection) {
-        // 새 항목이 시작되면, 그 항목이 버그 수정인지 다시 판단
-        skipping = isBugFixLine(line);
-        if (skipping) continue;
+      if (excludeBugFixes) {
+        if (startsSection) {
+          // 새 항목이 시작되면, 그 항목이 버그 수정인지 다시 판단
+          skipping = isBugFixLine(line);
+          if (skipping) continue;
+        }
+        if (skipping || BUG_LINE.test(line)) continue;
       }
-      if (skipping || BUG_LINE.test(line)) continue;
       if ((startsSection && size >= MIN_CHUNK) || size + line.length > MAX_CHUNK) flush();
       buf.push(line);
       size += line.length + 1;

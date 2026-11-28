@@ -18,14 +18,49 @@
   }
 }
 
+/*
+ * 배경 패턴: 고양이 발바닥 · 편지 봉투 · 별 · 하트 (우체부 고양이 '개미' 컨셉)
+ * 240px 타일을 반복합니다.
+ */
 body {
-  background:
-    radial-gradient(circle at 15% 0%, rgb(196 181 253 / 0.35), transparent 40%),
-    radial-gradient(circle at 90% 10%, rgb(249 168 212 / 0.3), transparent 35%),
-    var(--background);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(circle at 12% 0%, rgb(196 181 253 / 0.45), transparent 42%),
+    radial-gradient(circle at 92% 8%, rgb(249 168 212 / 0.4), transparent 38%),
+    radial-gradient(circle at 50% 110%, rgb(153 246 228 / 0.35), transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='%23c4b5fd' fill-opacity='.45'%3E%3Cellipse cx='40' cy='52' rx='11' ry='9'/%3E%3Ccircle cx='27' cy='38' r='4.5'/%3E%3Ccircle cx='36' cy='31' r='4.5'/%3E%3Ccircle cx='46' cy='31' r='4.5'/%3E%3Ccircle cx='54' cy='39' r='4.5'/%3E%3C/g%3E%3Cg fill='%23f9a8d4' fill-opacity='.4'%3E%3Cellipse cx='172' cy='182' rx='9' ry='7.5' transform='rotate(-20 172 182)'/%3E%3Ccircle cx='161' cy='170' r='3.8'/%3E%3Ccircle cx='168' cy='163' r='3.8'/%3E%3Ccircle cx='177' cy='162' r='3.8'/%3E%3Ccircle cx='184' cy='168' r='3.8'/%3E%3C/g%3E%3Cg fill='none' stroke='%23a78bfa' stroke-opacity='.45' stroke-width='3' stroke-linejoin='round'%3E%3Crect x='140' y='36' width='42' height='30' rx='5'/%3E%3Cpath d='M141 39 L161 54 L181 39'/%3E%3C/g%3E%3Cg fill='none' stroke='%23f472b6' stroke-opacity='.35' stroke-width='3' stroke-linejoin='round'%3E%3Crect x='30' y='160' width='34' height='24' rx='4' transform='rotate(-10 47 172)'/%3E%3Cpath d='M31 163 L47 175 L63 160' transform='rotate(-10 47 172)'/%3E%3C/g%3E%3Cpath d='M100 104 l5 10 11 1.6 -8 7.8 1.9 11 -9.9 -5.2 -9.9 5.2 1.9 -11 -8 -7.8 11 -1.6z' fill='%23fde68a' fill-opacity='.7'/%3E%3Cpath d='M214 104 c-4 -6 -14 -3 -12 5 c1 5 12 11 12 11 s11 -6 12 -11 c2 -8 -8 -11 -12 -5z' fill='%23fbcfe8' fill-opacity='.75'/%3E%3Cg fill='%2399f6e4' fill-opacity='.7'%3E%3Ccircle cx='90' cy='30' r='3'/%3E%3Ccircle cx='120' cy='214' r='3'/%3E%3Ccircle cx='210' cy='20' r='2.5'/%3E%3Ccircle cx='18' cy='112' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: auto, auto, auto, 240px 240px;
   background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background-image:
+      radial-gradient(circle at 12% 0%, rgb(124 58 237 / 0.25), transparent 42%),
+      radial-gradient(circle at 92% 8%, rgb(219 39 119 / 0.18), transparent 38%);
+    background-size: auto, auto;
+  }
+}
+
+/* 마스코트가 둥실둥실 */
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(2deg);
+  }
+}
+.mascot-float {
+  animation: mascot-float 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-float {
+    animation: none;
+  }
 }
 
 /* 챗봇 답변(마크다운) 스타일 */

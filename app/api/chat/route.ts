@@ -1,9 +1,20 @@
-import { getGame } from "@/lib/games";
-import { createImageRewriter, NOT_FOUND_MESSAGE, planQuery, streamAnswer } from "@/lib/llm";
+import { after } from "next/server";
+import { findGame } from "@/lib/games";
+import { createImageRewriter, planQuery, streamAnswer } from "@/lib/llm";
 import { verifyGame } from "@/lib/sign";
 import { getPosts } from "@/lib/sources";
+import {
+  addChatLog,
+  checkRateLimit,
+  getSettings,
+  listKnowledge,
+  newId,
+  type ChatLog,
+  type ChatStatus,
+  type QuestionCategory,
+} from "@/lib/store";
 import { chunkPosts, latestChunks, searchChunks } from "@/lib/text";
-import type { ChatMessage, Chunk, GameConfig, SignedGame } from "@/lib/types";
+import type { ChatMessage, Chunk, GameConfig, Post, SignedGame } from "@/lib/types";
 
 export const maxDuration = 60;
 
@@ -36,6 +47,22 @@ function pickChunks(chunks: Chunk[], keywords: string[], wantsLatest: boolean): 
   return picked;
 }
 
+/** 관리자가 입력한 기초 지식 → 항상 답변 자료에 함께 넣음 (게임별 + 전체 공통) */
+async function knowledgeChunks(gameId: string): Promise<Chunk[]> {
+  const entries = (await listKnowledge()).filter((k) => k.gameId === gameId || k.gameId === "*");
+  const posts: Post[] = entries.map((k) => ({
+    id: `knowledge-${k.id}`,
+    title: `[관리자 안내] ${k.title}`,
+    date: k.updatedAt.slice(0, 10),
+    text: k.content,
+    kind: "update",
+  }));
+  // 최신 글 순위에 끼어들지 않도록 순위를 뒤로 미룹니다
+  return chunkPosts(posts, { excludeBugFixes: false })
+    .map((c) => ({ ...c, postRank: 1000 + c.postRank }))
+    .slice(0, 12);
+}
+
 function safeVerify(signed: SignedGame | undefined): GameConfig | null {
   try {
     return verifyGame(signed);
@@ -48,59 +75,131 @@ const textResponse = (text: string, status = 200) =>
   new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 export async function POST(req: Request) {
-  let body: { gameId?: string; autoGame?: SignedGame; messages?: ChatMessage[] };
+  const started = Date.now();
+  let body: { gameId?: string; autoGame?: SignedGame; messages?: ChatMessage[]; userName?: string; sessionId?: string };
   try {
     body = await req.json();
   } catch {
     return textResponse("잘못된 요청이에요.", 400);
   }
 
-  // 등록된 게임이거나, 자동 분석으로 만든(서버가 서명한) 게임만 받습니다
-  const game = (body.gameId ? getGame(body.gameId) : undefined) ?? safeVerify(body.autoGame);
+  // 등록된 게임 / 관리자가 추가한 게임 / 자동 분석으로 만든(서버가 서명한) 게임만 받습니다
+  const game = (body.gameId ? await findGame(body.gameId) : undefined) ?? safeVerify(body.autoGame);
   if (!game) return textResponse("먼저 게임을 골라 주세요!", 400);
 
+  const userName = (body.userName ?? "").trim().slice(0, 30) || "이름 없음";
+  const sessionId = (body.sessionId ?? "").slice(0, 60);
   const messages = (body.messages ?? [])
     .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .slice(-12);
-  if (messages.at(-1)?.role !== "user") return textResponse("질문을 입력해 주세요!", 400);
+  const question = messages.at(-1)?.role === "user" ? messages.at(-1)!.content : "";
+  if (!question.trim()) return textResponse("질문을 입력해 주세요!", 400);
 
-  // 질문 분석(GPT)과 공식 홈페이지 수집을 동시에 진행
-  const [planResult, postsResult] = await Promise.allSettled([planQuery(game, messages), getPosts(game)]);
+  const settings = await getSettings();
+  const { limits, rules } = settings;
 
-  if (planResult.status === "rejected") {
-    console.error("[chat] 질문 분석 실패:", planResult.reason);
-    return textResponse(`앗, 질문을 이해하는 중에 문제가 생겼어요. 잠시 후 다시 물어봐 주세요. 🙏\n\n(${errorMessage(planResult.reason)})`, 500);
+  // 채팅 기록 남기기
+  const makeLog = (answer: string, status: ChatStatus, category: QuestionCategory): ChatLog => ({
+    id: newId(),
+    ts: new Date().toISOString(),
+    userName,
+    sessionId,
+    gameId: game.id,
+    gameName: game.name,
+    autoGame: !!body.autoGame,
+    question: question.slice(0, 1000),
+    answer: answer.slice(0, 4000),
+    category,
+    status,
+    ms: Date.now() - started,
+  });
+  const saveLog = (entry: ChatLog) => addChatLog(entry).catch((err) => console.error("[chat] 기록 저장 실패:", err));
+  /** 바로 응답하는 경우: 응답을 보낸 뒤 저장 */
+  const log = (answer: string, status: ChatStatus, category: QuestionCategory) => {
+    const entry = makeLog(answer, status, category);
+    after(() => saveLog(entry));
+  };
+
+  // ---------- 이용 제한 ----------
+  if (limits.blockedNames.some((n) => n.trim() && n.trim().toLowerCase() === userName.toLowerCase())) {
+    log("(이용 제한된 사용자)", "blocked", "분류 실패");
+    return textResponse("관리자에 의해 이용이 제한되었어요. 🙏", 403);
   }
-  const plan = planResult.value;
-  if (!plan.related) return textResponse(NOT_FOUND_MESSAGE);
-
-  if (postsResult.status === "rejected") {
-    console.error("[chat] 공식 홈페이지 수집 실패:", postsResult.reason);
-    return textResponse(`${game.name} 공식 홈페이지에 지금 접속이 어려워요. 잠시 후 다시 시도해 주세요. 🙏`, 502);
+  if (question.length > limits.maxQuestionLength) {
+    return textResponse(`질문이 너무 길어요! ${limits.maxQuestionLength}자 이내로 줄여서 물어봐 주세요. ✂️`, 400);
+  }
+  const limited = await checkRateLimit(userName, limits).catch(() => null);
+  if (limited) {
+    const msg = limited === "minute" ? "질문이 너무 빨라요! 1분 뒤에 다시 물어봐 주세요. 🐾" : limits.limitMessage;
+    log(msg, "limited", "분류 실패");
+    return textResponse(msg, 429);
   }
 
-  const picked = pickChunks(chunkPosts(postsResult.value), plan.keywords, plan.wants_latest);
-  if (!picked.length) return textResponse(NOT_FOUND_MESSAGE);
+  // ---------- 질문 분석(GPT) + 공식 홈페이지 수집 + 기초 지식을 동시에 ----------
+  const [planResult, postsResult, knowledge] = await Promise.all([
+    planQuery(game, messages).then(
+      (v) => ({ ok: true as const, v }),
+      (e) => ({ ok: false as const, e }),
+    ),
+    getPosts(game).then(
+      (v) => ({ ok: true as const, v }),
+      (e) => ({ ok: false as const, e }),
+    ),
+    knowledgeChunks(game.id).catch(() => [] as Chunk[]),
+  ]);
+
+  if (!planResult.ok) {
+    console.error("[chat] 질문 분석 실패:", planResult.e);
+    const msg = `앗, 질문을 이해하는 중에 문제가 생겼어요. 잠시 후 다시 물어봐 주세요. 🙏\n\n(${errorMessage(planResult.e)})`;
+    log(msg, "error", "분류 실패");
+    return textResponse(msg, 500);
+  }
+  const plan = planResult.v;
+  if (!plan.related) {
+    log(rules.notFoundMessage, "unrelated", plan.category);
+    return textResponse(rules.notFoundMessage);
+  }
+  if (!postsResult.ok && !knowledge.length) {
+    console.error("[chat] 공식 홈페이지 수집 실패:", postsResult.e);
+    const msg = `${game.name} 공식 홈페이지에 지금 접속이 어려워요. 잠시 후 다시 시도해 주세요. 🙏`;
+    log(msg, "error", plan.category);
+    return textResponse(msg, 502);
+  }
+
+  const posts = postsResult.ok ? postsResult.v : [];
+  const picked = pickChunks(chunkPosts(posts, { excludeBugFixes: rules.excludeBugFixes }), plan.keywords, plan.wants_latest);
+  if (!picked.length && !knowledge.length) {
+    log(rules.notFoundMessage, "not_found", plan.category);
+    return textResponse(rules.notFoundMessage);
+  }
 
   try {
-    const { stream, images } = await streamAnswer(game, messages, picked);
-    const rewriter = createImageRewriter(images);
+    const { stream, images } = await streamAnswer(game, messages, [...picked, ...knowledge], settings);
+    const rewriter = createImageRewriter(images, rules.maxImages);
     const encoder = new TextEncoder();
+    let full = "";
     return new Response(
       new ReadableStream({
         async start(controller) {
+          const send = (t: string) => {
+            if (!t) return;
+            full += t;
+            controller.enqueue(encoder.encode(t));
+          };
+          let status: ChatStatus = "answered";
           try {
             for await (const event of stream) {
-              if (event.type !== "response.output_text.delta") continue;
-              const text = rewriter.push(event.delta);
-              if (text) controller.enqueue(encoder.encode(text));
+              if (event.type === "response.output_text.delta") send(rewriter.push(event.delta));
             }
-            const rest = rewriter.flush();
-            if (rest) controller.enqueue(encoder.encode(rest));
+            send(rewriter.flush());
           } catch (err) {
             console.error("[chat] 스트리밍 오류:", err);
-            controller.enqueue(encoder.encode("\n\n(답변을 만드는 중에 연결이 끊겼어요. 다시 물어봐 주세요.)"));
+            status = "error";
+            send("\n\n(답변을 만드는 중에 연결이 끊겼어요. 다시 물어봐 주세요.)");
           } finally {
+            if (status === "answered" && full.trim() === rules.notFoundMessage.trim()) status = "not_found";
+            // 스트리밍 중에는 함수가 살아 있으니 닫기 전에 바로 저장
+            await saveLog(makeLog(full, status, plan.category));
             controller.close();
           }
         },
@@ -109,7 +208,9 @@ export async function POST(req: Request) {
     );
   } catch (err) {
     console.error("[chat] 답변 생성 실패:", err);
-    return textResponse(`앗, 답변을 만드는 중에 문제가 생겼어요. 🙏\n\n(${errorMessage(err)})`, 500);
+    const msg = `앗, 답변을 만드는 중에 문제가 생겼어요. 🙏\n\n(${errorMessage(err)})`;
+    log(msg, "error", plan.category);
+    return textResponse(msg, 500);
   }
 }
 

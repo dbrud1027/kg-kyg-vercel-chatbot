@@ -71,7 +71,7 @@ async function findOfficialBoards(name: string): Promise<Found> {
   return JSON.parse(res.output_text) as Found;
 }
 
-function buildConfig(name: string, homepage: string, updateUrl: string, eventUrl?: string): GameConfig {
+export function buildConfig(name: string, homepage: string, updateUrl: string, eventUrl?: string): GameConfig {
   const urls = [homepage, updateUrl, eventUrl].filter((u): u is string => !!u && isPublicWebUrl(u));
   const sources: Source[] = [
     { type: "auto", listUrl: updateUrl, label: "업데이트", kind: "update", maxPosts: 8 } satisfies AutoSource & Source,
@@ -91,7 +91,7 @@ function buildConfig(name: string, homepage: string, updateUrl: string, eventUrl
 }
 
 /** 실제로 읽어 보고, 다음 질문부터는 목록 분석을 건너뛰도록 골라 둔 글 주소를 설정에 넣어 둡니다. */
-async function verifyAndFreeze(config: GameConfig): Promise<DiscoverResult> {
+export async function verifyAndFreeze(config: GameConfig): Promise<DiscoverResult> {
   let posts;
   try {
     posts = await getPosts(config);
