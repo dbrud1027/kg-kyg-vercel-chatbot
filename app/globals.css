@@ -154,6 +154,15 @@ body {
   font-family: var(--font-reading);
 }
 
+/*
+ * 주아 글씨체는 굵기가 하나뿐이라 '굵게'를 주면 브라우저가 억지로 두껍게 그려 뭉개 보여요.
+ * 그래서 말풍선·입력창(.font-reading) 밖의 글자는 모두 보통 굵기로 고정합니다.
+ * (Tailwind 클래스는 레이어 안에 있어서, 레이어 밖에 있는 이 규칙이 우선 적용돼요)
+ */
+body *:not(.font-reading, .font-reading *) {
+  font-weight: 400;
+}
+
 /* 챗봇 답변(마크다운) 스타일 */
 .md {
   line-height: 1.7;
