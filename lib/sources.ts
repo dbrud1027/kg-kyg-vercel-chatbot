@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as cheerio from "cheerio";
 import type { FilesSource, GameConfig, HtmlSource, JsonApiSource, Post } from "./types";
-import { cleanText, htmlToText, toIsoDate } from "./text";
+import { cleanText, htmlToText, imageMarker, toIsoDate } from "./text";
 
 const LIST_TTL = 10 * 60 * 1000; // 목록은 10분마다 새로 확인
 const POST_TTL = 60 * 60 * 1000; // 본문은 1시간 캐시 (공지가 수정될 수 있으므로)
@@ -84,7 +84,7 @@ async function jsonApiPosts(game: GameConfig, src: JsonApiSource): Promise<Post[
     cached(`${game.id}:post:${item.id}`, POST_TTL, async () => {
       const res = await fetchOfficial(game, item.url);
       const html = String(getPath(await res.json(), src.detailContentPath) ?? "");
-      return { id: item.id, title: item.title, date: item.date, text: htmlToText(html) } satisfies Post;
+      return { id: item.id, title: item.title, date: item.date, text: htmlToText(html, item.url) } satisfies Post;
     }).catch((err) => {
       console.warn(`[sources] ${game.id} ${item.id} 실패:`, err);
       return null;
@@ -120,7 +120,7 @@ async function htmlPosts(game: GameConfig, src: HtmlSource): Promise<Post[]> {
       const $ = cheerio.load(await (await fetchOfficial(game, url)).text());
       const title = cleanText($(src.titleSelector).first().text()).replace(/^수정\d*\s*/, "");
       const date = toIsoDate(src.dateSelector ? $(src.dateSelector).first().text() : "");
-      const text = htmlToText($(src.contentSelector).first().html() ?? "");
+      const text = htmlToText($(src.contentSelector).first().html() ?? "", url);
       return { id: url, title, date, text } satisfies Post;
     }).catch((err) => {
       console.warn(`[sources] ${game.id} ${url} 실패:`, err);
@@ -147,7 +147,12 @@ function filePosts(src: FilesSource): Post[] {
       const raw = fs.readFileSync(path.join(dir, file), "utf8");
       const title = raw.match(/^title:\s*(.+)$/im)?.[1]?.trim() ?? file.replace(/\.(md|txt)$/i, "");
       const date = toIsoDate(raw.match(/^date:\s*(.+)$/im)?.[1] ?? file);
-      const text = cleanText(raw.replace(/^(title|date):.*$/gim, ""));
+      // 마크다운 이미지 ![설명](https://...) 도 이미지로 인식
+      const text = cleanText(
+        raw
+          .replace(/^(title|date):.*$/gim, "")
+          .replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, (_, alt: string, url: string) => imageMarker(url, alt)),
+      );
       return { id: file, title, date, text };
     })
     .sort((a, b) => b.date.localeCompare(a.date));

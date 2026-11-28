@@ -4,7 +4,7 @@
   "aliases": ["테런", "talesrunner", "tales runner", "tr"],
   "emoji": "🏃",
   "officialHosts": ["tr.hangame.com"],
-  "examples": ["이번 업데이트 요약해 주세요", "서리꽃 빙도 원정대 기간이 언제예요?", "겨울방학 이벤트 알려주세요"],
+  "examples": ["이번 업데이트 요약해 주세요", "최신 코디 아이템 보여 주세요", "서리꽃 빙도 원정대 기간이 언제예요?", "겨울방학 이벤트 알려주세요"],
   "source": {
     "type": "json-api",
     "listUrl": "https://tr.hangame.com/webb/news/updates?current-page-no={page}&is-pinned=false",

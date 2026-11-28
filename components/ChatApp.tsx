@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { matchGame } from "@/lib/match";
 import type { GameSummary } from "@/lib/types";
@@ -176,7 +176,9 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
               <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-violet-100 bg-white/90 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/5">
                 {m.content ? (
                   <div className="md">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                      {m.content}
+                    </ReactMarkdown>
                   </div>
                 ) : (
                   <Thinking />
@@ -212,6 +214,29 @@ export default function ChatApp({ games }: { games: GameSummary[] }) {
     </main>
   );
 }
+
+/** 답변 속 공지 이미지: 누르면 원본을 새 탭으로, 못 불러오면 조용히 숨김 */
+const markdownComponents: Components = {
+  img: ({ src, alt }) => {
+    if (typeof src !== "string" || !src.startsWith("https://")) return null;
+    return (
+      <a href={src} target="_blank" rel="noreferrer" className="notice-img" title="크게 보기">
+        {/* eslint-disable-next-line @next/next/no-img-element -- 공식 홈페이지 외부 이미지라 next/image 최적화 대상이 아님 */}
+        <img
+          src={src}
+          alt={alt || "공지 이미지"}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={(e) => {
+            (e.currentTarget.parentElement as HTMLElement).style.display = "none";
+          }}
+        />
+      </a>
+    );
+  },
+  // 이미지가 문단(p) 안에 들어가도 레이아웃이 깨지지 않게 div로 렌더링
+  p: ({ children }) => <div className="md-p">{children}</div>,
+};
 
 function Thinking() {
   return (

@@ -1,10 +1,41 @@
 import * as cheerio from "cheerio";
 import type { Chunk, Post } from "./types";
 
-/** 게시글 HTML → 줄 단위 텍스트 */
-export function htmlToText(html: string): string {
+/**
+ * 본문 속 이미지 표시: ⟦IMG 주소|설명⟧
+ * 이미지가 공지의 어느 위치(어떤 항목 근처)에 있었는지 텍스트 안에 남겨 둡니다.
+ */
+export const IMG_MARKER = /⟦IMG (\S+?)(?:\|([^⟧]*))?⟧/g;
+
+export function imageMarker(src: string, alt = ""): string {
+  const cleanAlt = alt.replace(/[|⟧\n]/g, " ").trim().slice(0, 60);
+  return `\n⟦IMG ${src}${cleanAlt ? `|${cleanAlt}` : ""}⟧\n`;
+}
+
+export const stripImages = (s: string) => s.replace(IMG_MARKER, "");
+
+/** 아이콘·추적용 1px 이미지 등은 빼고, https 이미지만 씁니다 (http는 https 사이트에서 막힘). */
+function isContentImage(src: string, style = "", width = ""): boolean {
+  if (!/^https:\/\//i.test(src)) return false;
+  const w = Number(width) || Number(style.match(/(?:^|;)\s*width:\s*(\d+)px/i)?.[1] ?? NaN);
+  if (!Number.isNaN(w) && w < 40) return false;
+  return !/(icon|ico_|spacer|blank|pixel)/i.test(src);
+}
+
+/** 게시글 HTML → 줄 단위 텍스트 (이미지는 위치 표시로 남김) */
+export function htmlToText(html: string, baseUrl?: string): string {
   const $ = cheerio.load(html);
   $("script, style, noscript, iframe").remove();
+  $("img").each((_, el) => {
+    const raw = $(el).attr("src") || $(el).attr("data-src") || "";
+    let src = raw;
+    try {
+      src = baseUrl ? new URL(raw, baseUrl).toString() : raw;
+    } catch {}
+    $(el).replaceWith(
+      isContentImage(src, $(el).attr("style"), $(el).attr("width")) ? imageMarker(src, $(el).attr("alt")) : "",
+    );
+  });
   $("br").replaceWith("\n");
   $("p, div, li, tr, h1, h2, h3, h4, h5, h6, table, section, dt, dd").each((_, el) => {
     $(el).append("\n");
@@ -78,7 +109,7 @@ export function searchChunks(chunks: Chunk[], keywords: string[], budgetChars = 
   const terms = [...new Set(keywords.map(norm).filter((k) => k.length >= 2))];
   if (!terms.length || !chunks.length) return [];
 
-  const normed = chunks.map((c) => norm(`${c.postTitle}\n${c.text}`));
+  const normed = chunks.map((c) => norm(`${c.postTitle}\n${stripImages(c.text)}`));
   const N = chunks.length;
   const idf = (needle: string) => {
     const df = normed.filter((t) => t.includes(needle)).length;
