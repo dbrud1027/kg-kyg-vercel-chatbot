@@ -42,5 +42,11 @@
       "contentSelector": ".board_view .bd_viewcont, #wrap > title ~ div[class]:not(.evt_ing_wrap)",
       "maxPosts": 25
     }
-  ]
+  ],
+  "schedule": {
+    "weekday": 4,
+    "everyWeeks": 1,
+    "label": "정기점검 업데이트",
+    "note": "업데이트 안내 공지는 보통 전날(수요일)에 올라와요."
+  }
 }

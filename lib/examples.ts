@@ -11,6 +11,12 @@ import type { GameConfig } from "./types";
 
 /** 언제나 답할 수 있는 기본 질문 (최신 공지 앞부분으로 답함) */
 export const SAFE_EXAMPLE = "최근 업데이트 요약해 주세요";
+/** 정기 업데이트 주기를 아는 게임이면 언제나 답할 수 있는 질문 */
+export const NEXT_UPDATE_EXAMPLE = "다음 업데이트는 언제예요?";
+
+/** 주기를 아는 게임은 '다음 업데이트' 질문을 맨 끝에 붙임 (저장해 둔 예시에도 바로 반영되도록 읽을 때 붙임) */
+const withNextUpdate = (game: GameConfig, questions: string[]): string[] =>
+  game.schedule ? [...questions.filter((q) => q !== NEXT_UPDATE_EXAMPLE), NEXT_UPDATE_EXAMPLE] : questions;
 
 const CACHE_MS = 6 * 3600 * 1000;
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -88,13 +94,13 @@ async function generate(game: GameConfig): Promise<string[]> {
 export async function getExamples(game: GameConfig): Promise<string[]> {
   try {
     const cached = await getCachedExamples(game.id, CACHE_MS);
-    if (cached?.length) return cached;
+    if (cached?.length) return withNextUpdate(game, cached);
     const made = await generate(game);
     const questions = [...made, SAFE_EXAMPLE].filter((q, i, a) => a.indexOf(q) === i).slice(0, 4);
     await saveCachedExamples(game.id, questions);
-    return questions;
+    return withNextUpdate(game, questions);
   } catch (err) {
     console.warn("[examples] 예시 질문 만들기 실패:", err);
-    return [SAFE_EXAMPLE];
+    return withNextUpdate(game, [SAFE_EXAMPLE]);
   }
 }

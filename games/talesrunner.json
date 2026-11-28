@@ -15,5 +15,12 @@
     "detailUrl": "https://tr.hangame.com/webb/news/updates/{id}",
     "detailContentPath": "result.info.content",
     "maxPosts": 60
+  },
+  "schedule": {
+    "weekday": 3,
+    "everyWeeks": 2,
+    "label": "정기 업데이트",
+    "titlePattern": "차 업데이트 안내",
+    "note": "업데이트 안내 공지는 보통 전날(화요일)에 올라오고, 수요일 점검 후 적용돼요."
   }
 }

@@ -28,5 +28,11 @@
       "contentSelector": "section[data-testid=ArticleRichTextBlade]",
       "maxPosts": 15
     }
-  ]
+  ],
+  "schedule": {
+    "weekday": 2,
+    "everyWeeks": 2,
+    "label": "새 패치",
+    "titlePattern": "패치 노트"
+  }
 }

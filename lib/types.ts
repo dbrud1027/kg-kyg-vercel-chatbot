@@ -12,6 +12,29 @@ export type GameConfig = {
   sources?: Source[];
   /** 게시판이 하나뿐일 때 쓰던 예전 형식 (sources 와 같은 역할) */
   source?: Source;
+  /** 정기 업데이트 주기 ('다음 업데이트 언제예요?' 질문에 예상 날짜를 계산해 알려 줄 때 씀) */
+  schedule?: UpdateSchedule;
+};
+
+/**
+ * 정기 업데이트 주기 (공식 공지 날짜를 보고 정함)
+ * 예) 매주 목요일 → { weekday: 4, everyWeeks: 1 }
+ *     2주마다 수요일 → { weekday: 3, everyWeeks: 2, titlePattern: "패치 노트" }
+ */
+export type UpdateSchedule = {
+  /** 실제로 업데이트가 적용되는 요일 (0=일, 1=월, … 6=토, 한국 시간) */
+  weekday: number;
+  /** 몇 주마다 하는지 (1=매주, 2=격주, 4=약 한 달) */
+  everyWeeks: number;
+  /** 사용자에게 보여 줄 이름 (예: '정기점검 업데이트', '새 패치') */
+  label: string;
+  /**
+   * 격주·월간일 때 '가장 최근 업데이트'를 찾을 공지 제목 규칙(정규식).
+   * 가장 최근 이 제목의 공지 날짜(→ 위 요일로 맞춤)를 기준으로 다음 날짜를 셉니다.
+   */
+  titlePattern?: string;
+  /** 덧붙일 설명 (예: '약 한 달 간격이라 1주 정도 차이 날 수 있어요') */
+  note?: string;
 };
 
 export type Source = (JsonApiSource | HtmlSource | FilesSource | AutoSource) & {

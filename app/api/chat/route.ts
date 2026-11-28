@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { findGame } from "@/lib/games";
 import { createImageRewriter, planQuery, streamAnswer } from "@/lib/llm";
 import { verifyGame } from "@/lib/sign";
+import { scheduleChunk } from "@/lib/schedule";
 import { getPosts } from "@/lib/sources";
 import {
   addChatLog,
@@ -189,6 +190,8 @@ export async function POST(req: Request) {
 
   const posts = postsResult.ok ? postsResult.v : [];
   const picked = pickChunks(chunkPosts(posts, { excludeBugFixes: rules.excludeBugFixes }), plan.keywords, plan.wants_latest);
+  // '다음 업데이트 언제?' 질문이면 공지 날짜로 계산한 예상 일정을 자료에 더합니다
+  if (plan.asks_schedule) picked.push(scheduleChunk(game, posts));
   // 답을 못 찾는 원인을 Vercel 로그에서 확인할 수 있도록 분석 결과를 남깁니다
   console.info(
     "[chat] 분석",
@@ -196,6 +199,7 @@ export async function POST(req: Request) {
       game: game.id,
       related: plan.related,
       latest: plan.wants_latest,
+      schedule: plan.asks_schedule,
       category: plan.category,
       keywords: plan.keywords,
       posts: posts.length,

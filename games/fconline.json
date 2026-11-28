@@ -17,5 +17,10 @@
       "contentSelector": ".content_body",
       "maxPosts": 20
     }
-  ]
+  ],
+  "schedule": {
+    "weekday": 4,
+    "everyWeeks": 1,
+    "label": "정기점검"
+  }
 }

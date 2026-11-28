@@ -38,5 +38,12 @@
       "contentSelector": "div.new_board_con",
       "maxPosts": 24
     }
-  ]
+  ],
+  "schedule": {
+    "weekday": 4,
+    "everyWeeks": 4,
+    "label": "대규모 클라이언트 업데이트",
+    "titlePattern": "클라이언트 [0-9.]+ 업데이트",
+    "note": "약 한 달(4~5주) 간격이라 실제 날짜는 1주 정도 차이 날 수 있어요."
+  }
 }

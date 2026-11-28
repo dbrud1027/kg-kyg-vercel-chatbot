@@ -37,7 +37,14 @@ function historyText(messages: ChatMessage[]): string {
     .join("\n");
 }
 
-export type QueryPlan = { related: boolean; wants_latest: boolean; keywords: string[]; category: QuestionCategory };
+export type QueryPlan = {
+  related: boolean;
+  wants_latest: boolean;
+  /** 다음 업데이트·패치·점검이 언제인지 묻는 질문 */
+  asks_schedule: boolean;
+  keywords: string[];
+  category: QuestionCategory;
+};
 
 /** 1단계: 질문이 업데이트 관련인지 판단하고, 공지 본문에서 찾을 검색어를 뽑습니다. */
 export async function planQuery(game: GameConfig, messages: ChatMessage[]): Promise<QueryPlan> {
@@ -50,12 +57,13 @@ export async function planQuery(game: GameConfig, messages: ChatMessage[]): Prom
       `- related: 질문이 "${game.name}"의 업데이트·패치·이벤트·신규 콘텐츠/아이템·코디·점검·밸런스 조정 등 업데이트 공지로 답할 수 있는 내용이면 true. 잡담, 일반 상식, 공략·추천 요청, 코드 작성, 버그·오류 수정 내역을 묻는 질문은 false.`,
       `  주의: 질문에 다른 게임·애니·캐릭터·브랜드 이름이 나와도 "${game.name}"과의 컬래버(콜라보)·제휴 이벤트일 수 있어. "${game.name}" 공지에서 다룰 법하면 true야. (예: 메이플스토리에서 '블루 아카이브 이벤트 보상' → true)`,
       `  "${game.name}"과 상관없이 다른 게임 자체의 소식만 묻는 게 분명할 때만 false로 하고, 애매하면 true로 해.`,
+      `- asks_schedule: '다음 업데이트 언제?', '다음 패치 날짜', '이번 주 점검 언제야?'처럼 앞으로 있을 업데이트·패치·정기점검 날짜를 묻는 질문이면 true. 이 경우 related도 true야.`,
       "- wants_latest: 질문에 '이번/최근/요즘/최신/새로 나온/신규' 같은 표현이 있어 최근 공지를 우선해야 하면 true. ('최신 코디 아이템 알려줘'처럼 주제가 있어도 true)",
       "- keywords: 공지 본문에 실제로 쓰였을 법한 검색어 4~12개. 질문의 핵심 단어와 함께 동의어·연관어·게임 내 표현을 넣어.",
       "  예) '겨울방학 이벤트' → 겨울방학, 겨울, 방학, 윈터, 크리스마스, 12월, 1월, 눈, 서리, 신년",
       "  '그거 보상은?'처럼 앞 대화를 가리키면 앞 대화에서 대상의 이름을 찾아 구체적으로 넣어.",
       "  '이벤트', '업데이트', '안내'처럼 모든 공지에 나오는 너무 흔한 단어만 넣지는 마.",
-      "- category: 질문의 분류 (관리자 통계용). 코디·의상·스킨·아이템 외형/판매 → '코디·아이템', 이벤트 → '이벤트', 패치·신규 콘텐츠·시스템 변경 → '업데이트·패치', 점검 일정 → '점검', 캐릭터·무기 수치 조정 → '밸런스', 보상·쿠폰·선물 → '보상·쿠폰', 버그·오류·접속 문제 → '버그·오류', 그 밖의 이 게임 질문 → '기타 게임 질문', 게임과 관계없는 말 → '게임과 무관'.",
+      "- category: 질문의 분류 (관리자 통계용). 코디·의상·스킨·아이템 외형/판매 → '코디·아이템', 이벤트 → '이벤트', 패치·신규 콘텐츠·시스템 변경 → '업데이트·패치', 점검 일정·다음 업데이트 날짜 → '점검', 캐릭터·무기 수치 조정 → '밸런스', 보상·쿠폰·선물 → '보상·쿠폰', 버그·오류·접속 문제 → '버그·오류', 그 밖의 이 게임 질문 → '기타 게임 질문', 게임과 관계없는 말 → '게임과 무관'.",
     ].join("\n"),
     input: historyText(messages),
     text: {
@@ -69,18 +77,20 @@ export async function planQuery(game: GameConfig, messages: ChatMessage[]): Prom
           properties: {
             related: { type: "boolean" },
             wants_latest: { type: "boolean" },
+            asks_schedule: { type: "boolean" },
             keywords: { type: "array", items: { type: "string" } },
             category: { type: "string", enum: QUESTION_CATEGORIES },
           },
-          required: ["related", "wants_latest", "keywords", "category"],
+          required: ["related", "wants_latest", "asks_schedule", "keywords", "category"],
         },
       },
     },
   });
   const plan = JSON.parse(res.output_text) as QueryPlan;
   return {
-    related: !!plan.related,
-    wants_latest: !!plan.wants_latest,
+    related: !!plan.related || !!plan.asks_schedule,
+    wants_latest: !!plan.wants_latest || !!plan.asks_schedule,
+    asks_schedule: !!plan.asks_schedule,
     keywords: plan.keywords ?? [],
     category: QUESTION_CATEGORIES.includes(plan.category) ? plan.category : "분류 실패",
   };
@@ -143,6 +153,11 @@ export async function streamAnswer(game: GameConfig, messages: ChatMessage[], ch
       : "8. 버그·오류 수정 내용도 질문과 관련 있으면 답변에 포함해도 돼.",
     "9. 설명은 업데이트 게시판 공지(<공지 게시판=\"업데이트\">)를 우선 근거로 써. 이벤트 게시판 글(<공지 게시판=\"이벤트\">)은 업데이트 공지에 없는 세부 내용이나 이미지를 보충할 때 써.",
     "10. 제목이 [관리자 안내]로 시작하는 자료는 운영자가 직접 입력한 기초 지식이야. 공지와 같은 수준으로 믿고, 질문과 관련 있을 때만 써.",
+    "11. 제목이 [업데이트 일정]인 자료는 공식 공지 날짜로 계산한 정기 업데이트 예상 일정이야. 다음 업데이트·패치·점검 날짜를 물으면 이 자료로 답해.",
+    "    - 다른 공지에 다음 업데이트·점검 날짜가 직접 적혀 있으면(예: '12.02 점검 전까지', '12월 17일(목) 점검 후 지급') 그 날짜를 우선 근거로 쓰고, 예상일과 맞는지 함께 알려 줘.",
+    "    - 계산한 날짜는 '예상'이라고 꼭 밝히고, 끝에 '정확한 일정은 공지가 올라오면 확정돼요.'처럼 한 줄 덧붙여.",
+    "    - 정해 둔 주기가 없으면 최근 업데이트 공지 게시일의 요일·간격 규칙을 보고 조심스럽게 추정해. 규칙이 안 보이면 거절 문장으로 답해.",
+    "    - 형식: '### 다음 업데이트 예상일' 아래에 '📅 날짜(요일)'와 주기·최근 업데이트를 글머리표로 짧게.",
     ...(extraRules.trim() ? ["", "[운영자가 추가한 규칙 — 위 규칙과 함께 꼭 지켜]", extraRules.trim()] : []),
     "",
     "[답변 형식]",

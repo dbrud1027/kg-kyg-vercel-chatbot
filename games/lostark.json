@@ -28,5 +28,10 @@
       "contentSelector": ".article__data .fr-view",
       "maxPosts": 15
     }
-  ]
+  ],
+  "schedule": {
+    "weekday": 3,
+    "everyWeeks": 1,
+    "label": "정기점검 업데이트"
+  }
 }
