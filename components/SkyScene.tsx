@@ -28,7 +28,7 @@ const sparkles: { d?: string; top: string; left: string; size: number }[] = [
   // 가운데 글자 영역을 피해 위쪽·좌우 가장자리에만
   { d: STAR, top: "8%", left: "62%", size: 18 },
   { d: HEART, top: "17%", left: "13%", size: 16 },
-  { d: STAR, top: "45%", left: "80%", size: 14 },
+  { d: STAR, top: "61%", left: "77%", size: 14 },
   { d: HEART, top: "37%", left: "90%", size: 16 },
   { d: STAR, top: "53%", left: "10%", size: 16 },
   { d: HEART, top: "63%", left: "16%", size: 14 },
@@ -51,6 +51,9 @@ const floating = [
   { top: "26%", left: "85%", width: "clamp(110px, 16vw, 240px)", drift: "sky-drift-c", only: "hidden sm:block" },
   { top: "38%", left: "-9%", width: "clamp(120px, 19vw, 280px)", drift: "sky-drift-b", only: "hidden sm:block" },
   { top: "54%", left: "88%", width: "clamp(100px, 14vw, 220px)", drift: "sky-drift-a", only: "hidden sm:block" },
+  // 넓은 화면에서만: 가운데와 양옆 구름 사이 빈 하늘을 채움 (좁은 화면에서는 글자와 겹치니 숨김)
+  { top: "31%", left: "13%", width: "clamp(150px, 13vw, 270px)", drift: "sky-drift-c", only: "hidden xl:block" },
+  { top: "45%", left: "73%", width: "clamp(120px, 10vw, 200px)", drift: "sky-drift-b", only: "hidden xl:block" },
 ];
 
 export default function SkyScene() {
