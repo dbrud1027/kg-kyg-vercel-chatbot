@@ -99,7 +99,12 @@ function splitPosters($: cheerio.CheerioAPI, baseUrl?: string) {
         const t1 = Math.min(100, Math.max(t0 + 0.5, end - 0.4));
         const piece = inSection.filter((l) => l.top >= c && l.top < end);
         if (!piece.length) return;
-        parts.push(imageMarker(withCrop(src, t0, t1), piece[0].text).trim(), ...piece.map((l) => l.text));
+        // 조각마다 '### 작은 제목'을 붙여, 검색할 때 조각 단위로 따로 찾을 수 있게 합니다
+        parts.push(
+          ...(j > 0 ? [`### ${piece[0].text}`] : []),
+          imageMarker(withCrop(src, t0, t1), piece[0].text).trim(),
+          ...piece.slice(j > 0 ? 1 : 0).map((l) => l.text),
+        );
       });
     });
     box.replaceWith(`\n${escapeHtml(parts.join("\n"))}\n`);
@@ -226,7 +231,11 @@ export function searchChunks(chunks: Chunk[], keywords: string[], budgetChars = 
   const terms = [...new Set(keywords.map(norm).filter((k) => k.length >= 2))];
   if (!terms.length || !chunks.length) return [];
 
-  const normed = chunks.map((c) => norm(`${c.postTitle}\n${stripImages(c.text)}`));
+  // 본문과 글 제목을 따로 봅니다. 글 제목은 같은 글의 모든 조각에 똑같이 붙어 있어서,
+  // 제목에서 맞는 검색어는 점수를 적게 줘야 본문에서 딱 맞는 조각이 위로 올라옵니다.
+  const bodies = chunks.map((c) => norm(stripImages(c.text)));
+  const titles = chunks.map((c) => norm(c.postTitle));
+  const normed = bodies.map((b, i) => `${titles[i]}\n${b}`);
   const N = chunks.length;
   const idf = (needle: string) => {
     const df = normed.filter((t) => t.includes(needle)).length;
@@ -237,14 +246,26 @@ export function searchChunks(chunks: Chunk[], keywords: string[], budgetChars = 
   const gramIdf = new Map(grams.map((g) => [g, idf(g)]));
 
   const scored = chunks.map((chunk, i) => {
-    const text = normed[i];
+    const body = bodies[i];
+    const title = titles[i];
     let score = 0;
-    for (const t of terms) {
-      if (!text.includes(t)) continue;
-      const count = text.split(t).length - 1;
-      score += (termIdf.get(t) ?? 0) * Math.min(count, 3) * (1 + t.length / 4);
+    const matched: string[] = [];
+    // 긴 검색어부터 보고, 이미 맞은 긴 검색어에 포함된 짧은 검색어("블루아카" ⊂ "블루아카이브")는 두 번 세지 않음
+    for (const t of [...terms].sort((a, b) => b.length - a.length)) {
+      if (matched.some((m) => m.includes(t))) continue;
+      const weight = (termIdf.get(t) ?? 0) * (1 + t.length / 4);
+      if (body.includes(t)) {
+        score += weight * Math.min(body.split(t).length - 1, 3);
+        matched.push(t);
+      } else if (title.includes(t)) {
+        score += weight * 0.3;
+        matched.push(t);
+      }
     }
-    for (const g of grams) if (text.includes(g)) score += (gramIdf.get(g) ?? 0) * 0.15;
+    for (const g of grams) {
+      if (body.includes(g)) score += (gramIdf.get(g) ?? 0) * 0.15;
+      else if (title.includes(g)) score += (gramIdf.get(g) ?? 0) * 0.05;
+    }
     // 같은 점수라면 최근 글을 조금 더 우선
     score *= 1 + 0.15 / (1 + chunk.postRank);
     return { chunk, score };
@@ -256,10 +277,15 @@ export function searchChunks(chunks: Chunk[], keywords: string[], budgetChars = 
   const cutoff = best[0].score * 0.2;
 
   const picked: Chunk[] = [];
+  const seen = new Set<string>();
   let used = 0;
   for (const { chunk, score } of best) {
     if (score < cutoff) break;
+    // PC용·모바일용 포스터처럼 글 내용이 똑같은 조각은 한 번만
+    const key = norm(stripImages(chunk.text));
+    if (seen.has(key)) continue;
     if (used + chunk.text.length > budgetChars) continue;
+    seen.add(key);
     picked.push(chunk);
     used += chunk.text.length;
   }

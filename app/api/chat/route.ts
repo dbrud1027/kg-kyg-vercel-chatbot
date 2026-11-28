@@ -42,7 +42,7 @@ function pickChunks(chunks: Chunk[], keywords: string[], wantsLatest: boolean): 
   };
   add(searchChunks(pool(updates), keywords, 10000));
   if (wantsLatest) add(latestChunks(updates.length ? updates : events, 4000));
-  add(searchChunks(pool(events), keywords, 5000));
+  add(searchChunks(pool(events), keywords, 8000));
   if (!picked.length) add(searchChunks(chunks, keywords));
   return picked;
 }
