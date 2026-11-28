@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
+import { toDisplayUrl } from "./imageCrop";
 import { QUESTION_CATEGORIES, type QuestionCategory, type Settings } from "./store";
 import { IMG_MARKER } from "./text";
 import type { ChatMessage, Chunk, GameConfig } from "./types";
@@ -186,7 +187,8 @@ export function createImageRewriter(images: Map<number, string>, maxImages = 8) 
       const url = images.get(Number(n));
       if (!url || used >= maxImages) return "";
       used++;
-      return `\n\n![공지 이미지](${url})\n\n`;
+      // 긴 포스터 조각이면 서버가 그 부분만 잘라 주는 주소로 바뀝니다
+      return `\n\n![공지 이미지](${toDisplayUrl(url)})\n\n`;
     });
   return {
     push(delta: string): string {

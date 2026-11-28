@@ -426,7 +426,8 @@ function Mascot({ size, round = false }: { size: number; round?: boolean }) {
 /** 답변 속 공지 이미지: 누르면 원본을 새 탭으로, 못 불러오면 조용히 숨김 */
 const markdownComponents: Components = {
   img: ({ src, alt }) => {
-    if (typeof src !== "string" || !src.startsWith("https://")) return null;
+    // 외부 공지 이미지(https) 또는 서버가 요점만 잘라 준 이미지(/api/img)만 표시
+    if (typeof src !== "string" || !(src.startsWith("https://") || src.startsWith("/api/img?"))) return null;
     return (
       <a href={src} target="_blank" rel="noreferrer" className="notice-img" title="크게 보기">
         {/* eslint-disable-next-line @next/next/no-img-element -- 공식 홈페이지 외부 이미지라 next/image 최적화 대상이 아님 */}
@@ -435,6 +436,11 @@ const markdownComponents: Components = {
           alt={alt || "공지 이미지"}
           loading="lazy"
           referrerPolicy="no-referrer"
+          onLoad={(e) => {
+            // 세로로 아주 긴 이미지는 윗부분만 보여 주고, 눌러서 전체 보기
+            const img = e.currentTarget;
+            if (img.naturalHeight > img.naturalWidth * 1.8) img.parentElement?.classList.add("tall");
+          }}
           onError={(e) => {
             (e.currentTarget.parentElement as HTMLElement).style.display = "none";
           }}

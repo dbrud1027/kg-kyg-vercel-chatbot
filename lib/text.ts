@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { withCrop } from "./imageCrop";
 import type { Chunk, Post } from "./types";
 
 /**
@@ -22,10 +23,94 @@ function isContentImage(src: string, style = "", width = ""): boolean {
   return !/(icon|ico_|spacer|blank|pixel)/i.test(src);
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * 긴 이벤트 포스터 나누기
+ * 메이플스토리 같은 사이트는 포스터 이미지 한 장 위에, 검색용으로 투명한 글자를
+ * "top: 6.50%" 처럼 이미지 속 위치와 함께 올려 둡니다. 이 위치를 이용해
+ * 큰 제목(항목)마다 포스터를 나누고, 각 항목 글 옆에 '그 부분만 자른 이미지' 표시를 둡니다.
+ */
+function splitPosters($: cheerio.CheerioAPI, baseUrl?: string) {
+  $("div").each((_, el) => {
+    const box = $(el);
+    const img = box
+      .children("img")
+      .filter((_, i) => !/position:\s*absolute/i.test(i.attribs.style ?? ""))
+      .first();
+    if (!img.length) return;
+
+    const lines = box
+      .children("p, div, span")
+      .toArray()
+      .map((c) => {
+        const style = c.attribs?.style ?? "";
+        const top = style.match(/(?:^|;)\s*top:\s*([\d.]+)%/);
+        const text = $(c).text().replace(/\s+/g, " ").trim();
+        const size = Number(style.match(/font-size:\s*([\d.]+)px/)?.[1] ?? 0);
+        return top && text ? { top: Number(top[1]), size, text } : null;
+      })
+      .filter((l): l is { top: number; size: number; text: string } => !!l)
+      .sort((a, b) => a.top - b.top);
+    if (lines.length < 3) return;
+
+    let src = img.attr("src") || img.attr("data-src") || "";
+    try {
+      src = baseUrl ? new URL(src, baseUrl).toString() : src;
+    } catch {}
+    if (!isContentImage(src, img.attr("style"), img.attr("width"))) return;
+
+    // 큰 글씨(제목)를 항목의 시작으로 봅니다
+    const sizes = lines.map((l) => l.size).filter(Boolean).sort((a, b) => a - b);
+    const median = sizes[Math.floor(sizes.length / 2)] || 0;
+    const isHeading = (l: { size: number }) => l.size >= 40 || (median > 0 && l.size >= median * 1.6);
+    const isSubHeading = (l: { size: number }) => l.size >= 30 || (median > 0 && l.size >= median * 1.25);
+
+    // 너무 가까운 제목(탭 메뉴 등, 1% 미만 간격)은 다음 제목과 한 덩어리로
+    const raw = lines.filter(isHeading).map((l) => l.top);
+    const starts: number[] = [];
+    raw.forEach((t, i) => {
+      if (i + 1 < raw.length && raw[i + 1] - t < 1) return;
+      starts.push(t);
+    });
+    if (!starts.length || starts[0] > 1.5) starts.unshift(0);
+    // 앞 칸이 합쳐졌으면 시작점을 앞 제목 위치까지 당겨 잘림 방지
+    const firstTops = starts.map((s, i) => (i === 0 ? 0 : Math.min(s, ...raw.filter((t) => t < s && t >= (starts[i - 1] ?? 0) + 1))));
+
+    const MAX_PART = 8; // 한 조각이 포스터의 8%보다 길면 작은 제목 기준으로 더 나눔
+    const parts: string[] = [];
+    starts.forEach((start, i) => {
+      const next = starts[i + 1] ?? 101;
+      const from = firstTops[i];
+      const inSection = lines.filter((l) => l.top >= from && l.top < next);
+      if (!inSection.length) return;
+
+      // 조각 경계: 항목 시작 + (길면) 작은 제목들
+      const cuts = [from];
+      if (next - from > MAX_PART) {
+        for (const l of inSection) {
+          if (l.top - cuts[cuts.length - 1] >= 2 && next - l.top >= 2 && isSubHeading(l)) cuts.push(l.top);
+        }
+      }
+      parts.push(`## ${inSection.find((l) => l.top >= start)?.text ?? inSection[0].text}`);
+      cuts.forEach((c, j) => {
+        const end = cuts[j + 1] ?? next;
+        const t0 = i === 0 && j === 0 ? 0 : Math.max(0, c - 0.4);
+        const t1 = Math.min(100, Math.max(t0 + 0.5, end - 0.4));
+        const piece = inSection.filter((l) => l.top >= c && l.top < end);
+        if (!piece.length) return;
+        parts.push(imageMarker(withCrop(src, t0, t1), piece[0].text).trim(), ...piece.map((l) => l.text));
+      });
+    });
+    box.replaceWith(`\n${escapeHtml(parts.join("\n"))}\n`);
+  });
+}
+
 /** 게시글 HTML → 줄 단위 텍스트 (이미지는 위치 표시로 남김) */
 export function htmlToText(html: string, baseUrl?: string): string {
   const $ = cheerio.load(html);
   $("script, style, noscript, iframe").remove();
+  splitPosters($, baseUrl);
   $("img").each((_, el) => {
     const raw = $(el).attr("src") || $(el).attr("data-src") || "";
     let src = raw;
