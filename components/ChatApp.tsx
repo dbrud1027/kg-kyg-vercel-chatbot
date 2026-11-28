@@ -495,10 +495,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
         <div className="mascot-float flex justify-center">
           <Mascot size={150} />
         </div>
-        <h1 className="mt-2 text-4xl font-black tracking-tight text-[#2b3990] dark:text-sky-100">
-          개미 <span className="align-middle text-lg font-bold text-sky-500">gamei</span>
-        </h1>
-        <p className="mt-2 text-slate-600 dark:text-slate-300">이름을 입력해 주세요</p>
+        <h1 className="mt-3 text-2xl font-bold text-[#2b3990] dark:text-sky-100">당신의 이름을 알려 주세요</h1>
         <form
           className="mt-6 flex w-full gap-2"
           onSubmit={(e) => {
