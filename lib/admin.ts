@@ -25,8 +25,10 @@ function safeEqual(a: string, b: string): boolean {
 export const adminConfigured = () => !!process.env.ADMIN_PASSWORD;
 
 export function checkPassword(password: string): boolean {
-  const pw = process.env.ADMIN_PASSWORD;
-  if (!pw) return false;
+  // 환경 변수나 입력값 앞뒤에 실수로 들어간 공백·줄바꿈은 무시
+  const pw = process.env.ADMIN_PASSWORD?.trim();
+  password = password.trim();
+  if (!pw || !password) return false;
   // 길이 차이로 정보가 새지 않게 해시끼리 비교
   const h = (s: string) => createHash("sha256").update(s).digest("hex");
   return safeEqual(h(password), h(pw));
