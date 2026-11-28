@@ -63,6 +63,13 @@ async function knowledgeChunks(gameId: string): Promise<Chunk[]> {
     .slice(0, 12);
 }
 
+/** 검색어 중 공지 제목·본문에 실제로 나오는 것 (띄어쓰기 무시, 3글자 이상만) */
+function keywordsInPosts(posts: Post[], keywords: string[]): string[] {
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+  const haystack = norm(posts.map((p) => `${p.title}\n${p.text}`).join("\n"));
+  return [...new Set(keywords.map(norm))].filter((k) => k.length >= 3 && haystack.includes(k));
+}
+
 function safeVerify(signed: SignedGame | undefined): GameConfig | null {
   try {
     return verifyGame(signed);
@@ -156,9 +163,20 @@ export async function POST(req: Request) {
   }
   const plan = planResult.v;
   if (!plan.related) {
-    console.info("[chat] 관련 없는 질문으로 판단", JSON.stringify({ game: game.id, category: plan.category, keywords: plan.keywords }));
-    log(rules.notFoundMessage, "unrelated", plan.category);
-    return textResponse(rules.notFoundMessage);
+    // 안전장치: 관련 없다고 판단했어도, 검색어가 이 게임 공지에 뚜렷하게 나오면 답해 봅니다
+    // (예: 메이플스토리의 '블루 아카이브' 컬래버처럼 다른 게임 이름이 들어간 이벤트)
+    const found = postsResult.ok ? keywordsInPosts(postsResult.v, plan.keywords) : [];
+    const strong = found.some((k) => k.length >= 4) || found.length >= 2;
+    console.info(
+      "[chat] 관련 없는 질문으로 판단",
+      JSON.stringify({ game: game.id, category: plan.category, keywords: plan.keywords, foundInNotices: found, override: strong }),
+    );
+    if (!strong) {
+      log(rules.notFoundMessage, "unrelated", plan.category);
+      return textResponse(rules.notFoundMessage);
+    }
+    plan.related = true;
+    if (plan.category === "게임과 무관") plan.category = "기타 게임 질문";
   }
   if (!postsResult.ok && !knowledge.length) {
     console.error("[chat] 공식 홈페이지 수집 실패:", postsResult.e);
