@@ -58,6 +58,8 @@ export type Theme = {
   id: string;
   /** 바탕색 */
   base: string;
+  /** 내 말풍선·'검색 중' 글자 색 */
+  accent: string;
   /** 은은한 빛(그라데이션) 두 개 */
   glow: [string, string];
   pattern: string;
@@ -76,63 +78,35 @@ function layout(big: Icon, mid: Icon, small: Icon, main: string, soft: string, e
   ];
 }
 
+/**
+ * 테마 만들기
+ * - base: 바탕색 (연한 색)
+ * - light / lighter: 패턴 색 — 바탕보다 더 하얗게 빠진 같은 계열 색 (패턴이 바탕보다 연하게)
+ * - accent: 내 말풍선·'검색 중' 글자 색 — 흰 글자가 잘 읽히는 진한 같은 계열 색
+ */
+function theme(id: string, base: string, light: string, lighter: string, accent: string, icons: [Icon, Icon, Icon, Icon?]): Theme {
+  const [big, mid, small, extra] = icons;
+  return {
+    id,
+    base,
+    accent,
+    glow: ["rgb(255 255 255 / 0.35)", "rgb(255 255 255 / 0.25)"],
+    pattern: toPattern(layout(big, mid, small, lighter, light, extra)),
+  };
+}
+
 export const THEMES: Record<string, Theme> = {
   // 기본: 하늘 여행 (게임을 고르기 전)
-  default: {
-    id: "default",
-    base: "#eaf6ff",
-    glow: ["rgb(186 230 253 / 0.7)", "rgb(191 219 254 / 0.6)"],
-    pattern: toPattern(layout(I.cloud, I.flag, I.heart, "#ffffff", "#bfe3ff", I.heart)),
-  },
-  maplestory: {
-    id: "maplestory",
-    base: "#fff3e6",
-    glow: ["rgb(253 186 116 / 0.55)", "rgb(254 215 170 / 0.6)"],
-    pattern: toPattern(layout(I.maple, I.mushroom, I.maple, "#fbb46e", "#fdd3a5")),
-  },
-  talesrunner: {
-    id: "talesrunner",
-    base: "#fdf0fa",
-    glow: ["rgb(244 168 216 / 0.5)", "rgb(221 190 255 / 0.5)"],
-    pattern: toPattern(layout(I.book, I.crown, I.star, "#f1a9d8", "#e4c7f7")),
-  },
-  leagueoflegends: {
-    id: "leagueoflegends",
-    base: "#f3f1ea",
-    glow: ["rgb(214 190 130 / 0.45)", "rgb(160 196 230 / 0.45)"],
-    pattern: toPattern(layout(I.shield, I.sword, I.gem, "#d8c18c", "#a9c6e4")),
-  },
-  valorant: {
-    id: "valorant",
-    base: "#fff0f0",
-    glow: ["rgb(255 140 140 / 0.45)", "rgb(255 190 190 / 0.5)"],
-    pattern: toPattern(layout(I.diamond, I.target, I.triangle, "#ff9a9a", "#ffc6c6")),
-  },
-  lostark: {
-    id: "lostark",
-    base: "#eef0fa",
-    glow: ["rgb(150 160 220 / 0.45)", "rgb(220 200 140 / 0.4)"],
-    pattern: toPattern(layout(I.compass, I.sailboat, I.moon, "#a5afe0", "#e1cf96")),
-  },
-  dnf: {
-    id: "dnf",
-    base: "#fbeff0",
-    glow: ["rgb(214 130 130 / 0.4)", "rgb(200 190 200 / 0.45)"],
-    pattern: toPattern(layout(I.sword, I.shield, I.potion, "#dba2a2", "#cbc1cb")),
-  },
-  fconline: {
-    id: "fconline",
-    base: "#eef8ee",
-    glow: ["rgb(134 205 140 / 0.45)", "rgb(190 230 180 / 0.5)"],
-    pattern: toPattern(layout(I.ball, I.trophy, I.star, "#9fd5a6", "#c9e8b8")),
-  },
+  default: theme("default", "#d3ebff", "#e6f4ff", "#f7fbff", "#2b3990", [I.cloud, I.flag, I.heart, I.heart]),
+  maplestory: theme("maplestory", "#ffd9b0", "#ffe8cf", "#fff4e8", "#b04a12", [I.maple, I.mushroom, I.maple]),
+  talesrunner: theme("talesrunner", "#f8d3ec", "#fbe4f3", "#fef3fa", "#a8336f", [I.book, I.crown, I.star]),
+  leagueoflegends: theme("leagueoflegends", "#e8ddc1", "#f1e9d6", "#f9f5eb", "#7a5c1c", [I.shield, I.sword, I.gem]),
+  valorant: theme("valorant", "#ffd1d1", "#ffe3e3", "#fff2f2", "#b42c2c", [I.diamond, I.target, I.triangle]),
+  lostark: theme("lostark", "#d5daf3", "#e5e8f8", "#f3f5fd", "#36449a", [I.compass, I.sailboat, I.moon]),
+  dnf: theme("dnf", "#ecd3d6", "#f4e3e5", "#faf1f2", "#8b2a33", [I.sword, I.shield, I.potion]),
+  fconline: theme("fconline", "#cdebcf", "#e0f3e1", "#f0faf0", "#256b31", [I.ball, I.trophy, I.star]),
   // 자동 분석·관리자가 추가한 게임: 지도와 나침반
-  explorer: {
-    id: "explorer",
-    base: "#f2f5f0",
-    glow: ["rgb(170 200 170 / 0.4)", "rgb(210 200 160 / 0.4)"],
-    pattern: toPattern(layout(I.map, I.compass, I.pin, "#b9cbb5", "#dcd2ae")),
-  },
+  explorer: theme("explorer", "#dbe5d6", "#e9f0e6", "#f5f8f3", "#46613e", [I.map, I.compass, I.pin]),
 };
 
 /** 게임에 맞는 테마 (학습된 게임이 아니면 '탐험' 테마, 게임을 아직 안 골랐으면 기본) */

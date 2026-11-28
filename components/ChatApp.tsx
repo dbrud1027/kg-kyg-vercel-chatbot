@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { matchGame } from "@/lib/match";
-import { isMuted, setMuted, sfx } from "@/lib/sfx";
+import { sfx } from "@/lib/sfx";
 import { themeFor } from "@/lib/themes";
 import type { GameSummary, SignedGame } from "@/lib/types";
 
@@ -74,7 +74,6 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
   const [loading, setLoading] = useState(false);
   /** 예시 질문 버튼 (지금 공지로 답할 수 있는 질문만, 서버가 만들어 줌) */
   const [examples, setExamples] = useState<string[]>([]);
-  const [muted, setMutedState] = useState(() => isMuted());
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const soundRef = useRef({ users: 0, chimed: -1 });
@@ -327,7 +326,11 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
   const showExamples = !!game && !loading && !needLink && messages.filter((m) => !m.local).length === 0;
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col px-3 sm:px-4">
+    <main
+      className="mx-auto flex h-dvh w-full max-w-3xl flex-col px-3 sm:px-4"
+      // 여행지(게임) 색: 내 말풍선·'검색 중' 글자가 이 색으로 자연스럽게 바뀜
+      style={{ "--accent": themeFor(game?.id).accent } as React.CSSProperties}
+    >
       {/* 여행지(게임)에 맞춰 바뀌는 배경 */}
       <Backdrop gameId={game?.id} />
       <header className="mt-2 flex items-center gap-2 rounded-3xl border border-white/80 bg-white/80 px-3 py-2 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
@@ -353,20 +356,6 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
             🧳 <span className="hidden sm:inline">다른 세계로</span>
           </button>
         )}
-        <button
-          onClick={() => {
-            const next = !muted;
-            setMuted(next);
-            setMutedState(next);
-            if (!next) sfx.click();
-          }}
-          title={muted ? "효과음 켜기" : "효과음 끄기"}
-          aria-label={muted ? "효과음 켜기" : "효과음 끄기"}
-          aria-pressed={!muted}
-          className="rounded-full border border-sky-200 bg-white/90 px-2.5 py-1.5 text-sm transition hover:bg-sky-50 dark:border-sky-800 dark:bg-white/5"
-        >
-          {muted ? "🔇" : "🔊"}
-        </button>
         <a
           href="/admin"
           title="관리자 페이지"
@@ -380,7 +369,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
         {messages.map((m, i) =>
           m.role === "user" ? (
             <div key={i} className="flex justify-end">
-              <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#2b3990] px-4 py-2.5 text-white shadow-sm">
+              <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--accent)] px-4 py-2.5 text-white shadow-sm transition-colors duration-700">
                 {m.content}
               </div>
             </div>
@@ -533,30 +522,37 @@ const markdownComponents: Components = {
 
 function Thinking({ label = "현지 공지를 살펴보는 중" }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-sky-600 dark:text-sky-300">
+    <div className="flex items-center gap-2 text-sm font-medium text-[var(--accent)] transition-colors duration-700 dark:text-sky-300">
       {label}
       <span className="flex gap-0.5">
-        <span className="dot h-1.5 w-1.5 rounded-full bg-sky-400" />
-        <span className="dot h-1.5 w-1.5 rounded-full bg-sky-400" />
-        <span className="dot h-1.5 w-1.5 rounded-full bg-sky-400" />
+        <span className="dot h-1.5 w-1.5 rounded-full bg-[var(--accent)] dark:bg-sky-300" />
+        <span className="dot h-1.5 w-1.5 rounded-full bg-[var(--accent)] dark:bg-sky-300" />
+        <span className="dot h-1.5 w-1.5 rounded-full bg-[var(--accent)] dark:bg-sky-300" />
       </span>
     </div>
   );
 }
 
-/** 첫 진입 로딩 화면: 캐릭터가 둥둥 떠 있고 서비스 소개 문구 */
+/** 첫 진입 로딩 화면: 캐릭터가 '뿅!' 하고 커지며 나타난 뒤 둥둥, 아래에 서비스 소개 */
 function Splash() {
+  // 캐릭터가 나타나는 순간 '뽁!' (브라우저가 소리를 막으면 조용히 넘어감)
+  useEffect(() => {
+    const t = setTimeout(sfx.pop, 120);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <main className="splash flex min-h-dvh flex-col items-center justify-center px-4 text-center" aria-label="개미 로딩 중">
-      <div className="mascot-float">
-        <Mascot size={200} />
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center" aria-label="개미 로딩 중">
+      <Backdrop />
+      <div className="mascot-pop">
+        <div className="mascot-float">
+          <Mascot size={200} />
+        </div>
       </div>
-      <div className="mascot-shadow" aria-hidden />
-      <h1 className="mt-4 text-5xl font-black tracking-tight text-[#2b3990] dark:text-sky-100">
+      <h1 className="splash-text mt-4 text-5xl font-black tracking-tight text-[#2b3990] dark:text-sky-100">
         개미 <span className="align-middle text-2xl font-bold text-sky-500">gamei</span>
       </h1>
-      <p className="mt-3 text-lg font-medium text-slate-600 dark:text-slate-300">게임 세계의 업데이트 소식을 안내하는 여행 가이드</p>
-      <div className="mt-8 h-1.5 w-40 overflow-hidden rounded-full bg-sky-100 dark:bg-white/10">
+      <p className="splash-text mt-3 text-lg font-medium text-slate-600 dark:text-slate-300">게임 세계의 업데이트 소식을 안내하는 여행 가이드</p>
+      <div className="splash-text mt-8 h-1.5 w-40 overflow-hidden rounded-full bg-white/70 dark:bg-white/10">
         <div className="splash-bar h-full rounded-full bg-sky-400" />
       </div>
     </main>
@@ -576,6 +572,7 @@ function NameStep({ initial, onSubmit }: { initial: string; onSubmit: (name: str
   }
   return (
     <main className="fade-in mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 py-10 text-center">
+      <Backdrop />
       <div className="w-full rounded-[2rem] border border-white/80 bg-white/80 px-6 py-8 shadow-xl shadow-sky-200/60 backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-none">
         <div className="mascot-float flex justify-center">
           <Mascot size={150} />

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #eaf6ff;
+  --background: #d3ebff;
   --foreground: #1f1b2e;
 }
 
@@ -18,30 +18,11 @@
   }
 }
 
-/*
- * 배경 패턴: 구름 · 깃발 · 하트 (테두리 없는 하늘색 톤)
- * 240px 타일을 반복합니다.
- */
+/* 배경: 화면마다 들어가는 <Backdrop>(게임 세계별 패턴)이 그리고, 여기는 그 아래 바탕색만 */
 body {
   background-color: var(--background);
-  background-image:
-    radial-gradient(circle at 12% 0%, rgb(186 230 253 / 0.7), transparent 42%),
-    radial-gradient(circle at 92% 8%, rgb(191 219 254 / 0.6), transparent 38%),
-    radial-gradient(circle at 50% 110%, rgb(224 242 254 / 0.9), transparent 45%),
-    url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27240%27 height=%27240%27 viewBox=%270 0 240 240%27%3E%3Cpath transform=%27translate(14 30) scale(1)%27 d=%27M4 30 h44 a10 10 0 0 0 -2 -19.5 a13 13 0 0 0 -24 -6 a10 10 0 0 0 -18 25.5 z%27 fill=%27%23ffffff%27 fill-opacity=%27.95%27/%3E%3Cpath transform=%27translate(150 168) scale(0.8)%27 d=%27M4 30 h44 a10 10 0 0 0 -2 -19.5 a13 13 0 0 0 -24 -6 a10 10 0 0 0 -18 25.5 z%27 fill=%27%23ffffff%27 fill-opacity=%27.95%27/%3E%3Cg transform=%27translate(176 52)%27 fill=%27%239fd3f7%27 fill-opacity=%27.85%27%3E%3Crect x=%27-1.6%27 y=%270%27 width=%273.2%27 height=%2734%27 rx=%271.6%27/%3E%3Cpath d=%27M1 0 L21 8 L1 15 z%27/%3E%3C/g%3E%3Cg transform=%27translate(40 160)%27 fill=%27%239fd3f7%27 fill-opacity=%27.85%27%3E%3Crect x=%27-1.6%27 y=%270%27 width=%273.2%27 height=%2734%27 rx=%271.6%27/%3E%3Cpath d=%27M1 0 L21 8 L1 15 z%27/%3E%3C/g%3E%3Cpath transform=%27translate(112 112) scale(1)%27 d=%27M0 4 C0 -2 -9 -5 -12 1 C-15 7 -8 13 0 18 C8 13 15 7 12 1 C9 -5 0 -2 0 4 z%27 fill=%27%23b9dcf7%27/%3E%3Cpath transform=%27translate(206 140) scale(0.6)%27 d=%27M0 4 C0 -2 -9 -5 -12 1 C-15 7 -8 13 0 18 C8 13 15 7 12 1 C9 -5 0 -2 0 4 z%27 fill=%27%23cfe7fa%27/%3E%3Cpath transform=%27translate(70 212) scale(0.55)%27 d=%27M0 4 C0 -2 -9 -5 -12 1 C-15 7 -8 13 0 18 C8 13 15 7 12 1 C9 -5 0 -2 0 4 z%27 fill=%27%23cfe7fa%27/%3E%3C/svg%3E");
-  background-size: auto, auto, auto, 240px 240px;
-  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
-}
-
-@media (prefers-color-scheme: dark) {
-  body {
-    background-image:
-      radial-gradient(circle at 12% 0%, rgb(14 165 233 / 0.22), transparent 42%),
-      radial-gradient(circle at 92% 8%, rgb(43 57 144 / 0.3), transparent 38%);
-    background-size: auto, auto;
-  }
 }
 
 /* 마스코트가 둥실둥실 */
@@ -58,25 +39,33 @@ body {
   animation: mascot-float 3.2s ease-in-out infinite;
 }
 
-/* 로딩 화면: 둥둥 떠 있는 캐릭터 아래 그림자 */
-@keyframes mascot-shadow {
-  0%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0.35;
+/* 로딩 화면: 캐릭터가 작게 시작해 뿅! 하고 커지며 나타남 (살짝 튕기는 느낌) */
+@keyframes mascot-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
   }
-  50% {
-    transform: scaleX(0.75);
-    opacity: 0.2;
+  55% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  90% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
   }
 }
-.mascot-shadow {
-  width: 120px;
-  height: 14px;
-  border-radius: 50%;
-  background: rgb(43 57 144 / 0.35);
-  filter: blur(4px);
-  animation: mascot-shadow 3.2s ease-in-out infinite;
+.mascot-pop {
+  animation: mascot-pop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* 캐릭터가 나타난 뒤 글자가 이어서 나타남 */
+.splash-text {
+  animation: fade-in 0.5s ease-out 0.45s both;
 }
 
 /* 로딩 진행 막대 (2초) */
@@ -103,7 +92,6 @@ body {
     transform: none;
   }
 }
-.splash,
 .fade-in {
   animation: fade-in 0.5s ease-out both;
 }
@@ -130,8 +118,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .theme-fade,
   .mascot-float,
-  .mascot-shadow,
-  .splash,
+  .mascot-pop,
+  .splash-text,
   .fade-in {
     animation: none;
   }

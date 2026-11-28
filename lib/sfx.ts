@@ -1,15 +1,17 @@
 /**
  * 효과음 (브라우저에서 바로 합성 — 소리 파일 없음)
+ * - pop:   첫 화면에서 개미가 '뿅!' 나타날 때 '뽁!'
  * - click: 보내기 버튼을 눌렀을 때 '톡'
  * - sent:  내 말풍선이 올라갈 때 '뿅' (위로 올라가는 소리)
  * - reply: 개미의 답변이 나오기 시작할 때 '띠링' (두 음 차임)
- * 소리 끄기 설정은 브라우저에 기억합니다.
+ *
+ * 참고: 브라우저는 사용자가 페이지를 한 번도 누르지 않았을 때 소리를 막을 수 있어요.
+ * 그럴 땐 조용히 넘어갑니다.
  */
 
 type Note = { freq: number; endFreq?: number; start: number; dur: number; type?: OscillatorType; gain?: number };
 
 let ctx: AudioContext | null = null;
-const KEY = "gamei:muted";
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -17,30 +19,15 @@ function audio(): AudioContext | null {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     ctx ??= new Ctor();
-    // 브라우저는 사용자가 한 번 누른 뒤에야 소리를 허용 → 그때 깨워 둠
-    if (ctx.state === "suspended") void ctx.resume();
+    // 브라우저가 잠가 둔 소리를 깨워 봄 (사용자가 누른 적이 없으면 실패할 수 있음)
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
     return ctx;
   } catch {
     return null;
   }
 }
 
-export function isMuted(): boolean {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function setMuted(muted: boolean) {
-  try {
-    localStorage.setItem(KEY, muted ? "1" : "0");
-  } catch {}
-}
-
 function play(notes: Note[]) {
-  if (isMuted()) return;
   const ac = audio();
   if (!ac) return;
   const now = ac.currentTime;
@@ -63,6 +50,12 @@ function play(notes: Note[]) {
 }
 
 export const sfx = {
+  /** 개미 등장 '뽁!' — 짧게 튀어 오르는 물방울 소리 + 작은 반짝임 */
+  pop: () =>
+    play([
+      { freq: 280, endFreq: 1150, start: 0, dur: 0.09, type: "sine", gain: 0.2 },
+      { freq: 1760, endFreq: 2350, start: 0.07, dur: 0.08, type: "sine", gain: 0.06 },
+    ]),
   /** 보내기 버튼 '톡' */
   click: () => play([{ freq: 1400, endFreq: 900, start: 0, dur: 0.05, type: "triangle", gain: 0.08 }]),
   /** 내 말풍선 '뿅' */
