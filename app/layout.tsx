@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000",
   ),
   title: "개미 gamei · 게임 세계 여행 가이드",
-  description: "여행 가이드 개미가 게임 세계의 공식 업데이트·이벤트 소식을 대신 읽고 안내해 주는 챗봇",
+  description: "가이드 개미가 게임 세계의 공식 업데이트·이벤트 소식을 대신 읽고 안내해 주는 챗봇",
   openGraph: { images: ["/mascot.png"] },
 };
 
