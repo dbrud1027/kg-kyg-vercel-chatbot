@@ -140,7 +140,7 @@ export default function ChatApp({ games: fileGames }: { games: GameSummary[] }) 
       {
         role: "assistant",
         local: true,
-        content: `**${name}** 여행자님, 반가워요! 👋\n\n저는 게임 세계 곳곳의 소식을 안내하는 여행 가이드 **개미**예요. 🧭\n\n오늘은 어느 게임 세계로 떠나 볼까요? **게임 이름**을 알려 주세요. 아래에서 골라도 돼요!`,
+        content: `**${name}** 여행자님, 반가워요! 👋\n\n저는 게임 세계 곳곳의 소식을 안내하는 가이드 **개미**예요. 🧭\n\n오늘은 어느 게임 세계로 떠나 볼까요? **게임 이름**을 알려 주세요. 아래에서 골라도 돼요!`,
       },
     ]);
     focusInput();
